@@ -36,6 +36,9 @@ Two implementations share this design:
 | Tools | Two Google Sheets Tool nodes | `tools.TeamDirectory`, `tools.IncidentHistory` over a `DataSource` |
 | Guardrails / validation | Code nodes `04_output_checks.js`, `05_decision_validation.js` | `guardrails.py`, `decision_validator.py` |
 
+The n8n workflow is the deliverable. The Python package is an offline reference implementation used
+as a test oracle (see `design-decisions.md`).
+
 The Code nodes are kept as `.js` files in `workflow/code/`, embedded into the export by
 `scripts/build_workflow.py`, and run under Node.js in the test suite against the Python code.
 
@@ -86,6 +89,8 @@ Recommendation.matched_incident <- IncidentHistory.get(matched_id)     # never f
   again.
 - Attempt 2 is the last. A failure there ends the loop with `status = manual_routing`.
 - Both validators share the same budget, so the worst case is exactly three agent answers.
+- In n8n, `Retry or Manual Routing` accumulates `rejection_log`; `Final Output` exposes it with
+  `retries_used`.
 - Every stage appends to the execution log: `tool_call`, `agent_reply`, `output_checks`,
   `decision_validation`, `retry n/2` with reasons, and `result`. `--show-log` prints it; n8n shows
   the same information in the per-node execution data.

@@ -1,219 +1,200 @@
 # incident-triage-agent
 
-An incident routing agent for ShopNow's front desk. Given a plain-language incident report it
-recommends **which team should handle it** and **what the front desk should do first**, using a
-Team Directory and an Incident History as the only sources of team names, contacts and incident IDs.
+A Smart Incident Response Agent for ShopNow's front desk, built as an **n8n workflow**. Given a
+plain-language incident report it tells a non-technical agent **which team should handle it** and
+**what to do first**. Team names and contacts come only from a Team Directory sheet, and past
+incident IDs only from an Incident History sheet, both in Google Sheets.
 
-The assignment brief (Task 2, "Smart Incident Response Agent") asks for an **n8n** workflow with a
-JSON export. That export is the primary deliverable. This repository also contains a Python
-implementation of the same pipeline, which exists so the guardrail logic can be run and tested
-without n8n, Google credentials or an LLM account.
+## Why n8n is the primary implementation
 
-| | What it is | Where |
+The assignment (Task 2) asks for an n8n workflow with an importable JSON export, an AI Agent node with
+two Google Sheets tools, a redaction Code node, output checks with a bounded retry, and a decision
+validation step. All of that lives in one file:
+
+**`workflow/shopnow-incident-routing.n8n.json`**
+
+The Code-node bodies are kept as readable files in `workflow/code/*.js`; `scripts/build_workflow.py`
+embeds them into the export, and CI fails if the two drift apart.
+
+## Role of the other code in this repository
+
+| Part | Role | Is it the assignment deliverable? |
 |---|---|---|
-| n8n workflow | Importable export: Manual Trigger, redaction, enrichment, AI Agent with two Google Sheets tools, output checks, bounded retry, decision validation, final summary | `workflow/shopnow-incident-routing.n8n.json` |
-| Python implementation | Same stages as a CLI and library; deterministic mock LLM plus an OpenAI-compatible client | `src/incident_triage/` |
-| Tests | 196 pytest cases, including Node.js execution of every n8n Code node compared with the Python implementation | `tests/` |
+| `workflow/` | The n8n workflow and its Code-node sources | **Yes** |
+| `src/incident_triage/` (Python) | Offline reference implementation of the same pipeline with a deterministic mock LLM. It is the test oracle: the n8n Code nodes are compared against it, and routing scenarios that need a model can run without credentials | No |
+| `tests/`, `scripts/` | Tests, export generator, offline export validator, controlled retry demo | Supporting |
 
-## What has and has not been verified
+No Java service is included. The reasoning is in [docs/design-decisions.md](docs/design-decisions.md).
 
-- Python implementation: run end to end in mock mode; all tests pass (see [Tests](#tests)).
-- n8n Code nodes: each one executes under Node.js with a mocked n8n context and is compared against
-  the Python implementation (`tests/test_workflow.py`).
-- **Not done:** the export has not been imported into a running n8n instance, no Google Sheet has been
-  created or connected, and the OpenAI-compatible client has not been called against a live API
-  (it is unit-tested with a fake transport). The agent's real tool-calling behaviour in n8n is
-  therefore unobserved. Node and parameter names were checked against the `n8n-nodes-base` and
-  `@n8n/n8n-nodes-langchain` 2.49.8 packages.
-- No demo video is included.
-
-## How it works
+## How the workflow runs
 
 ```
 Manual Trigger -> Incident Input -> Redact Sensitive Text -> Derive Severity and Urgency
    -> Read Team Directory -> Read Incident History -> Build Agent Prompt
-   -> AI Agent (tools: Team Directory, Incident History)
+   -> Incident Routing Agent (tools: Team Directory Tool, Incident History Tool; OpenAI Chat Model)
    -> Output Checks -> Decision Validation -> Final Output
-          \_____ on failure: Retry or Manual Routing ----+---> back to Build Agent Prompt (max 2)
-                                                          \--> Final Output (manual-routing message)
+        any failure -> Retry or Manual Routing -> Retry Allowed?
+              yes (max 2 retries) -> back to Build Agent Prompt, with the rejection reasons
+              no                  -> Final Output (manual-routing message)
 ```
 
-1. **Intake and redaction.** Input is validated, then emails, phone numbers, long numbers and
-   token-like strings are masked before anything else sees the text.
-2. **Enrichment.** `severity_hint` and `urgency` are derived from users affected, elapsed minutes and
-   a few high-impact keywords (thresholds in [docs/design-decisions.md](docs/design-decisions.md)).
-3. **Agent.** The LLM may call two tools: *Team Directory* (always) and *Incident History* (only when
-   the symptoms may have happened before). It returns one decision.
-4. **Output checks (deterministic).** The team must match a directory entry exactly; the matched
-   incident ID must be `None` or exist in the history; severity may not drop below the hint; a high
-   severity incident may not get a monitor-only action.
-5. **Decision validation (deterministic).** The first action must be concrete and proportionate to the
-   severity, and the customer message tone must match the urgency.
-6. **Bounded retry.** A failure from either check goes back to the agent with the reasons. The initial
-   attempt plus two retries is the hard limit; after that the output is a manual-routing message.
-7. **Final output.** Plain text for a non-technical reader. Contact details are always taken from the
-   Team Directory by exact team name, never from the model's reply.
+1. **Input and redaction.** Four fields (`error_summary`, `specific_error`, `users_affected`,
+   `minutes_since_start`) are validated; emails, phone numbers, long numbers and token-like strings are
+   masked before the agent sees them.
+2. **Enrichment.** `severity_hint` and `urgency` are derived (thresholds in
+   [docs/design-decisions.md](docs/design-decisions.md)).
+3. **Agent.** Gets the redacted incident and derived values. It calls *Team Directory Tool* first and
+   *Incident History Tool* only if the symptoms may have happened before, then answers with one JSON decision.
+4. **Output Checks (Code).** Exact team name from the directory; incident ID is `None` or exists in the
+   history; severity not below the hint; no monitor-only action for high severity.
+5. **Decision Validation (Code, rule-based).** Action is concrete and proportionate to severity;
+   customer message tone matches urgency; no incident IDs or contacts in customer text.
+6. **Bounded retry.** Either failure returns its reasons to the agent. Initial attempt plus two retries,
+   then a manual-routing message. `Final Output` exposes `retries_used` and `rejection_log`.
+7. **Final Output.** Plain-text summary. Contact and channel are looked up in the directory by exact
+   team name; nothing the model wrote is used for contacts.
 
-More detail: [docs/architecture.md](docs/architecture.md), [docs/design-decisions.md](docs/design-decisions.md).
+More: [docs/architecture.md](docs/architecture.md).
 
-## Repository layout
+## Setup: Google Sheets
 
-```
-src/incident_triage/   intake.py  agent.py  guardrails.py  decision_validator.py  pipeline.py
-                       models.py  llm.py  matching.py  formatter.py  config.py  main.py
-                       tools/ (team_directory.py  incident_history.py  sources.py)
-data/                  team_directory.json  incident_history.json  google_sheets/*.csv
-workflow/              shopnow-incident-routing.n8n.json  code/*.js (Code-node sources)
-scripts/build_workflow.py   regenerates the export from workflow/code
-examples/sample-incidents.json
-tests/  docs/  .github/workflows/tests.yml
-```
+**No Google Sheet has been created or connected by this repository.** Create your own:
 
-## Setup (Python)
+1. In Google Sheets create a spreadsheet (for example "ShopNow Support Data") with two tabs named
+   exactly `Team Directory` and `Incident History`.
+2. Import `data/google_sheets/team_directory.csv` into `Team Directory` and
+   `data/google_sheets/incident_history.csv` into `Incident History` (File > Import > *Replace current
+   sheet*). Row 1 must remain the header.
 
-Requires Python 3.10+. Node.js 18+ is optional and only needed for the Code-node parity tests.
+| Tab | Columns | Notes |
+|---|---|---|
+| Team Directory | `team_id`, `team`, `owns`, `typical_symptoms_reported`, `on_call_contact`, `escalation_channel`, `catch_all` | `team` is the exact name the agent must return. `team_id` and `catch_all` are additions to the assignment's five columns and are optional. `catch_all` = `TRUE` marks the team for non-production reports and the manual-routing fallback contact |
+| Incident History | `incident_id`, `symptoms_reported`, `resolving_team`, `root_cause`, `resolution` | `resolving_team` should equal a `team` value |
+
+The assignment's own two-team sheet works unchanged (covered by tests). The agent and the Code nodes
+read whatever is in the sheet; no team names, e-mails or incident IDs are hardcoded in the workflow logic.
+
+## Setup: n8n
+
+Tested against the node definitions of n8n 2.49.x (`n8n-nodes-base` 2.49.8, `@n8n/n8n-nodes-langchain`
+2.49.8). Any n8n version that has the AI Agent node, Google Sheets v4.5 and OpenAI Chat Model v1.2 should
+open it.
+
+1. **Import:** Workflows > *Import from file* > `workflow/shopnow-incident-routing.n8n.json`.
+2. **Google credential (manual step, needs your Google consent):** Credentials > *Google Sheets OAuth2
+   API*, follow n8n's *Sign in with Google* flow. (Self-hosted n8n additionally needs your own Google Cloud
+   OAuth client id/secret with the Google Sheets and Drive APIs enabled.) No password or key goes into this
+   repository.
+3. **Model credential:** Credentials > *OpenAI API*, paste your API key. Any tool-calling chat model works;
+   change the model in `OpenAI Chat Model` if you do not want `gpt-4o-mini`.
+4. **Assign them** in `Read Team Directory`, `Read Incident History`, `Team Directory Tool`,
+   `Incident History Tool` (Google) and `OpenAI Chat Model` (OpenAI). Select your spreadsheet as the
+   *Document* in the same four Google nodes; the tab (*Sheet*) is already set by name.
+5. **Run:** open `Incident Input`, set the fields, *Execute workflow*. The result is the `summary` field of
+   `Final Output`; `retries_used` and `rejection_log` show the guardrail activity.
+
+### Scenarios to run
+
+Set these in `Incident Input`. The *expected* column is what a competent model should produce given the
+sample sheet; routing by the model has **not** been observed in n8n (see Verification).
+
+| Scenario | error_summary | users | min | Expected |
+|---|---|---|---|---|
+| Duplicate payment | Customers are being charged twice for one order after a payment timeout. | 150 | 20 | HIGH, Payments backend, INC-087, urgent escalation |
+| Empty search | Customers receive empty search results even when products are available. | 40 | 45 | MEDIUM, Catalog and search, INC-094 |
+| Checkout after deploy | Checkout page shows an error after this morning's deployment and customers cannot proceed from the cart. | 300 | 15 | HIGH, Checkout platform, INC-112 |
+| Unrelated | The coffee machine on the third floor is out of beans. | 0 | 5 | LOW, Customer support, no history lookup, `None` |
+
+To watch the guardrails act, rename a team in the sheet so the model's answer stops matching, or use the
+Python demo below.
+
+## Verification status
+
+Done, and reproducible with the commands in [Tests](#tests):
+
+- The Python reference implementation runs all scenarios with the mock LLM.
+- **Export vs real node definitions:** `scripts/validate_n8n_export.js` loads the actual `n8n-nodes-base`
+  node classes (If, Set, Code, Manual Trigger, Google Sheets and its Tool variant) and checks every node's
+  type, version and parameters, plus all connections. The AI Agent and OpenAI Chat Model nodes are checked
+  only by name and version because their dependency tree could not be installed here.
+- **Graph execution:** `tests/test_workflow_graph.py` runs the *exported JSON* through a small offline
+  executor: wiring, IF branches, the retry loop, `$runIndex`, `$('Node')` lookups, retry exhaustion and manual
+  routing, with sheets and the agent stubbed. This is not n8n.
+- Each Code node is also run under Node.js and compared with the Python implementation.
+
+**Not done:**
+
+- The workflow has **not been imported into or executed by a running n8n instance**. Docker was not
+  available in the build environment and installing n8n there did not complete.
+- No Google spreadsheet was created or connected and no Google OAuth flow was performed.
+- No real LLM call was made, from n8n or from Python. The behaviours that depend on the model (which team it
+  picks, whether it calls the history tool, whether it respects the output format) are therefore unobserved.
+- The OpenAI client in Python is unit-tested against a fake transport only.
+
+## Python reference implementation
+
+Needs Python 3.10+; Node.js 18+ for the n8n-related tests.
 
 ```bash
-python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-cp .env.example .env                                   # optional; defaults work in mock mode
+
+incident-triage --file examples/sample-incidents.json --name payment-duplicate-charge --show-log
+incident-triage --file examples/sample-incidents.json --name search-empty-results --show-log
+incident-triage --file examples/sample-incidents.json --name unrelated-office-issue --show-log
+python scripts/demo_retry.py              # stand-in model keeps naming an invalid team -> manual routing
+python scripts/demo_retry.py --recover    # corrects itself on the second attempt
 ```
 
-### Environment variables
+Exit codes: `0` routed, `2` invalid input/configuration, `3` manual routing required.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `LLM_PROVIDER` | `mock` | `mock` (deterministic, offline) or `openai` (OpenAI-compatible endpoint) |
-| `LLM_MODEL` | `gpt-4o-mini` | Model name for `openai` |
-| `OPENAI_API_KEY` | | Required for `openai`. Read from the environment only |
-| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Any OpenAI-compatible gateway |
-| `DATA_SOURCE` | `local` | `local` (JSON in `data/`) or `sheets` (Google Sheets) |
-| `INCIDENT_TRIAGE_DATA_DIR` | `./data` | Alternative folder for the JSON files |
-| `GOOGLE_SHEET_ID` | | Required for `sheets` |
-| `GOOGLE_SERVICE_ACCOUNT_FILE` | | Optional key file path (keep it outside the repo); empty uses interactive OAuth |
+| `LLM_PROVIDER` | `mock` | `mock` (deterministic) or `openai` (OpenAI-compatible endpoint) |
+| `LLM_MODEL`, `OPENAI_API_KEY`, `OPENAI_BASE_URL` | `gpt-4o-mini`, empty, OpenAI URL | Only for `openai`; the key is read from the environment only |
+| `DATA_SOURCE` | `local` | `local` (`data/*.json`) or `sheets` (the same two tabs as above) |
+| `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE` | empty | For `sheets` (`pip install -e ".[sheets]"`). Keep any key file outside the repo; empty key file uses gspread's browser OAuth |
 
-## Run
-
-```bash
-# sample scenarios (names are in examples/sample-incidents.json)
-incident-triage --file examples/sample-incidents.json --name payment-duplicate-charge --show-log
-incident-triage --file examples/sample-incidents.json --name search-empty-results --show-log
-incident-triage --file examples/sample-incidents.json --name checkout-after-deployment
-incident-triage --file examples/sample-incidents.json --name unrelated-office-issue --show-log
-
-# ad hoc
-incident-triage --description "Customers see no search results" --severity medium --users 40 --minutes 30
-```
-
-`python -m incident_triage ...` is equivalent. Exit codes: `0` routed, `2` invalid input or
-configuration, `3` manual routing required. `--show-log` prints the execution log, including each
-tool call, each rejection reason and the retry count.
-
-Example (abridged) for the payment scenario:
-
-```
-SEND TO:  Payments backend
-CONTACT:  payments-oncall@shopnow.example   CHANNEL: #payments-oncall
-DO THIS FIRST: Escalate now: page the Payments backend on-call (...) ...
-SEEN BEFORE: INC-087, resolved by Payments backend.
-TELL THE CUSTOMER: "We are very sorry for the trouble. We have escalated this as a priority ..."
-```
-
-### Using a real model
-
-```bash
-export LLM_PROVIDER=openai OPENAI_API_KEY=...   # key stays in the environment, never in files
-incident-triage --file examples/sample-incidents.json --name payment-duplicate-charge --show-log
-```
-
-If the model's answer fails a check, the log shows the rejection and the retry. If it never passes,
-the result is the manual-routing message.
-
-## Google Sheets
-
-Both the n8n workflow and the Python `sheets` data source expect one spreadsheet with two tabs.
-**No sheet has been created for this repository**; create your own:
-
-1. In Google Sheets create a spreadsheet (for example "ShopNow Support Data") with tabs named exactly
-   `Team Directory` and `Incident History`.
-2. Import `data/google_sheets/team_directory.csv` and `incident_history.csv` into the respective tabs
-   (File > Import > Replace current sheet). Row 1 must stay as the header.
-
-| Tab | Columns |
-|---|---|
-| Team Directory | `team_id`, `team`, `owns`, `typical_symptoms_reported`, `on_call_contact`, `escalation_channel`, `catch_all` (TRUE for the team that takes reports that are not production faults) |
-| Incident History | `incident_id`, `symptoms_reported`, `resolving_team`, `root_cause`, `resolution` |
-
-The assignment's own sample rows are included (`Payments backend`, `Catalog and search`, `INC-087`,
-`INC-101`); the other teams and incidents are additions.
-
-### n8n
-
-1. Import `workflow/shopnow-incident-routing.n8n.json` (Workflows > Import from file).
-2. Create credentials in n8n: *Google Sheets OAuth2* (n8n's own consent screen; no password or key is
-   stored in this repo) and *OpenAI*. Assign them in `Read Team Directory`, `Read Incident History`,
-   `Team Directory Tool`, `Incident History Tool` and `OpenAI Chat Model`.
-3. Set the document to your sheet in the same four Google Sheets nodes.
-4. Edit the values in `Incident Input` and run the workflow. Output is in `Final Output` (`summary`).
-
-If you edit a Code node, change the file in `workflow/code/`, then run
-`python scripts/build_workflow.py` so the export and the tests stay in sync.
-
-### Python
-
-```bash
-pip install -e ".[sheets]"
-export DATA_SOURCE=sheets GOOGLE_SHEET_ID=<id from the sheet URL>
-# Either: service account. Share the sheet with the account's e-mail, keep the key file outside the repo
-export GOOGLE_SERVICE_ACCOUNT_FILE=/secure/path/key.json
-# Or: leave it empty and gspread starts its browser OAuth flow (needs an OAuth client file in
-# ~/.config/gspread/credentials.json; the resulting token is stored there too, not in the repo)
-incident-triage --file examples/sample-incidents.json --name search-empty-results
-```
-
-Troubleshooting:
-
-| Symptom | Likely cause |
-|---|---|
-| `Google Sheets support needs the optional extra` | `pip install -e ".[sheets]"` |
-| `WorksheetNotFound` | Tab names must be exactly `Team Directory` / `Incident History` |
-| 403 / `PERMISSION_DENIED` | Sheet not shared with the service-account e-mail, or the Sheets/Drive API is not enabled |
-| `Incident History references unknown teams` | `resolving_team` must equal a `team` value exactly |
-| Validation error on a team row | Missing header or column, or an empty `team_id` |
-| n8n: `UNKNOWN_TEAM` every time | The model is paraphrasing team names; check the Team Directory tool is connected and its tab name is correct |
+Troubleshooting (Sheets): `WorksheetNotFound` means a tab name differs; 403 means the sheet is not shared
+with the service account or the Sheets/Drive API is off; `Incident History references unknown teams` means
+a `resolving_team` does not match a `team` exactly. In n8n, repeated `UNKNOWN_TEAM` rejections usually mean
+the Team Directory tool is not connected to the right tab.
 
 ## Tests
 
 ```bash
-pytest                                  # 196 tests
+pytest                                   # 212 tests
 ruff check . && ruff format --check .
-python scripts/build_workflow.py --check
+python scripts/build_workflow.py --check # export matches workflow/code
 ```
 
-Coverage of the scenarios in the brief:
+Optional offline validation against the real node definitions:
 
-| Scenario | Test |
+```bash
+npm install n8n-workflow@2.49.6 lodash   # plus any modules Node reports as missing
+npm pack n8n-nodes-base@2.49.8 && tar xzf n8n-nodes-base-2.49.8.tgz
+N8N_NODES_BASE=$PWD/package node scripts/validate_n8n_export.js
+```
+
+| Required scenario | Where |
 |---|---|
-| Duplicate payment -> Payments backend; checkout after deployment -> Checkout platform; empty search -> Catalog and search | `test_scenarios.py::test_routes_to_expected_team_and_history` |
-| High severity gets an urgent first action | `test_high_severity_gets_urgent_first_action` |
-| Invalid team / fabricated incident ID -> failure and retry | `test_invalid_team_is_rejected_then_corrected`, `test_fabricated_incident_id_is_rejected_then_corrected` |
-| Retry limit exhausted -> manual routing (exactly 3 model calls) | `test_retry_limit_exhausted_returns_manual_routing` |
-| History match returns a real ID; no match returns `None` | `test_historical_match_returns_existing_incident_id`, `test_no_relevant_match_returns_none` |
-| Unrelated symptoms do not call the history tool | `test_unrelated_symptoms_do_not_call_history_tool` |
-| Contact details come from the directory, not the model | `test_contact_details_come_from_directory_not_the_model` |
-| n8n Code nodes behave like the Python code | `test_workflow.py` |
+| Duplicate payment, checkout after deployment, empty search route to the right team | `test_scenarios.py` (mock LLM) |
+| High severity -> urgent action | `test_scenarios.py`, `test_checks.py`, `test_workflow_graph.py` |
+| Invalid team, fabricated incident ID -> rejection and retry | `test_scenarios.py` and, through the export, `test_workflow_graph.py` |
+| Failed validation then successful retry | both files |
+| Retry exhaustion -> manual routing after exactly 3 attempts | both files |
+| History match returns a real ID; no match returns `None` | `test_scenarios.py` (Python), `test_workflow_graph.py` (rendering) |
+| Unrelated report does not call the history tool | `test_scenarios.py` (Python mock only; in n8n this is the model's decision) |
+| Contact details come from the directory, forged ones ignored | both files |
 
-The mock LLM is deterministic and always produces valid answers, so failure paths are exercised with a
-scripted provider that returns deliberately bad answers.
+## Limitations and manual steps still required
 
-## Limitations and next steps
-
-- Matching is TF-IDF over a small curated vocabulary of synonyms. It is explainable and fine for
-  tens of records; it will not catch paraphrases outside that vocabulary. Past a few hundred incidents
-  or with free-form reports, embeddings would be the next step.
-- Decision validation is rule-based (regex and thresholds). It catches the failure modes listed in the
-  brief but cannot judge whether a first action is *sensible* for an unfamiliar incident type.
-- Both Google Sheets tools in n8n return the whole tab. That is cheap for this data size; a larger
-  sheet would need filtered lookups.
-- The severity thresholds are judgment calls, not calibrated against real incident data.
-- Retry feedback is plain text; there is no structured-output enforcement at the provider level.
+- Everything under "Not done" above; live execution needs your Google consent and an OpenAI key.
+- Whether the real model skips the history tool for unrelated reports depends on its tool-use judgement.
+  The prompt and tool descriptions ask for it; nothing in the workflow enforces it.
+- History matching in the agent is whatever the model does with the sheet rows. The Python reference
+  uses TF-IDF over a small synonym table, which is good for tens of records, not thousands.
+- Both sheet tools return the whole tab. Fine here; a large sheet would need filtered lookups.
+- Severity thresholds are judgment calls, not calibrated on real data.
+- Decision validation is rule-based; it cannot judge whether a first action is sensible for an unfamiliar
+  kind of incident.

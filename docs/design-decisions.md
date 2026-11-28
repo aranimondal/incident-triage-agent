@@ -1,15 +1,39 @@
 # Design decisions
 
-## Two deliverables, one design
+## n8n is the product; Python is the test oracle
 
-The brief asks for an n8n workflow with a JSON export, so the export is the primary deliverable. A
-workflow alone is hard to test, so the same pipeline is also implemented in Python. The Code-node
-logic is written once as `.js` files; the test suite runs those files under Node.js against the
-Python implementation on identical inputs. That is how the two are kept from drifting.
+The brief asks for an n8n workflow with a JSON export, so the export is the deliverable and all
+runtime logic that matters (redaction, enrichment, output checks, decision validation, retry bound,
+final formatting) lives in its Code nodes. Those are written once as `.js` files in `workflow/code/`
+and embedded by `scripts/build_workflow.py`.
 
-The alternative was Python only. I rejected it because the brief explicitly requires an n8n export
-and the Google Sheets tool nodes. The alternative of n8n only was rejected because there would be no
-fast, offline way to test the guardrails or to run a reviewer-friendly demo without credentials.
+The Python package is kept for one reason: it is the only way to exercise the pipeline, including
+model-dependent routing scenarios, with no n8n instance, Google account or API key. It is a
+reference implementation, not an alternative product. Its value depends on it not drifting, so the
+suite runs every Code node under Node.js and compares results with Python on the same inputs
+(`tests/test_workflow.py`), and runs the exported graph itself through an offline executor
+(`tests/test_workflow_graph.py`). If the Python side stopped earning its keep, the right move would be
+to delete it and keep the JS-level tests, not to grow it.
+
+## Java / Spring Boot / Quarkus: evaluated, not introduced
+
+A Java 21 service would have to take over a responsibility that n8n does not already cover. Going
+through the pipeline:
+
+| Responsibility | Where it is now | Would Java help? |
+|---|---|---|
+| Intake validation, redaction, enrichment | ~60 lines of JS in Code nodes | No: moving it behind an HTTP call adds a network hop and a second runtime for no capability gain |
+| Team/history lookup | Google Sheets nodes, as the brief requires | No: the brief asks for Sheets tools in n8n |
+| Guardrails and decision validation | Code nodes, mirrored and tested against Python | A Java copy would be a third implementation of the same rules |
+| LLM calls | n8n AI Agent node | No |
+
+The one place a service genuinely adds value is when there is a requirement n8n handles badly:
+a shared, typed validation API used by several callers, or heavy data processing. Nothing in this
+assignment needs that. Adding a Spring Boot or Quarkus service would also mean the demo needs a JVM
+or Docker, a REST contract to explain, and more surface to keep consistent, in a short assignment
+video. So no Java was added. If this were to become a real service, the natural split is a Spring
+Boot (or Quarkus) validation service that n8n calls from one HTTP Request node, replacing the two
+validation Code nodes and the Python reference at once, rather than living alongside them.
 
 ## Technology
 
@@ -90,6 +114,26 @@ The brief's two sample teams (`Payments backend`, `Catalog and search`) and two 
 and four incidents were added so the required scenarios are distinguishable:
 checkout-after-deployment must not collapse into the payment team. `Customer support` is flagged
 `catch_all` and receives reports that are not production faults.
+
+## Validating the export without a running n8n
+
+A full n8n install did not complete in the build environment and Docker was unavailable. Two checks
+stand in for an import, and neither claims to be one:
+
+- `scripts/validate_n8n_export.js` instantiates the real node classes from `n8n-nodes-base` and runs
+  n8n's own parameter resolution and issue detection over each node, and checks connections. It proved
+  its worth as a negative test: a corrupted copy (bad version, unknown type, dangling connection) is
+  rejected with specific messages.
+- `tests/js/simulate_workflow.js` executes the export's graph for the node types it uses. It exists
+  because the riskiest part of the workflow is the retry loop (`$runIndex`, `$('Node')` lookups, IF
+  branches), which unit tests of individual Code nodes cannot cover. It reimplements only the minimum
+  semantics, so a pass here is evidence about the wiring, not a guarantee about n8n.
+
+## Retry visibility in n8n
+
+`Retry or Manual Routing` appends one line per rejection to `rejection_log`, carried through
+`Build Agent Prompt` into `Final Output`, together with `retries_used`. This satisfies the requirement
+that retry count and rejection reasons are visible in execution data without adding a logging service.
 
 ## Trade-offs
 
