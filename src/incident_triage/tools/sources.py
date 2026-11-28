@@ -31,7 +31,8 @@ def check_integrity(teams: list[Team], incidents: list[HistoricalIncident]) -> N
         raise DataIntegrityError("Team Directory is empty")
     if len(set(names)) != len(names):
         raise DataIntegrityError("Team Directory contains duplicate team names")
-    if len({t.team_id for t in teams}) != len(teams):
+    ids = [t.team_id for t in teams if t.team_id]
+    if len(set(ids)) != len(ids):
         raise DataIntegrityError("Team Directory contains duplicate team ids")
     ids = [i.incident_id for i in incidents]
     if len(set(ids)) != len(ids):

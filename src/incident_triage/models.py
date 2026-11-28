@@ -16,7 +16,9 @@ NO_MATCH = "None"
 class Team(BaseModel):
     """One row of the Team Directory (the only authority for team identity and contacts)."""
 
-    team_id: str
+    # team_id and catch_all are additions to the assignment's sheet; a sheet that only has the
+    # assignment's five columns must still load.
+    team_id: str = ""
     team: str
     owns: str
     typical_symptoms_reported: str

@@ -133,6 +133,28 @@ def test_google_sheets_source_reads_both_tabs_and_feeds_the_tools():
     assert tools.history.get("INC-087").resolving_team == "Payments backend"
 
 
+def test_google_sheets_source_accepts_the_assignments_original_columns():
+    """The brief's sheet has five team columns (no team_id / catch_all)."""
+    cols = ("team", "owns", "typical_symptoms_reported", "on_call_contact", "escalation_channel")
+    teams = [
+        {k: t[k] for k in cols}
+        for t in json.loads((DATA_DIR / "team_directory.json").read_text())
+        if t["team"] in ("Payments backend", "Catalog and search")
+    ]
+    incidents = [
+        i
+        for i in json.loads((DATA_DIR / "incident_history.json").read_text())
+        if i["incident_id"] in ("INC-087", "INC-101")
+    ]
+    tools = build_tools(
+        GoogleSheetsSource(
+            "s", client=FakeClient({"Team Directory": teams, "Incident History": incidents})
+        )
+    )
+    assert tools.directory.names == ["Payments backend", "Catalog and search"]
+    assert tools.directory.catch_all() is None
+
+
 def test_google_sheets_source_requires_a_sheet_id():
     with pytest.raises(ValueError, match="GOOGLE_SHEET_ID"):
         GoogleSheetsSource("")
