@@ -246,9 +246,10 @@ def test_js_retry_is_bounded_at_two(attempt, retry, tmp_path):
     out = run_js(
         "06_retry_or_manual.js",
         {"violations": [{"code": "UNKNOWN_TEAM", "message": "bad team"}], "attempt": attempt},
-        {},
+        {"Build Agent Prompt": [{"rejection_log": ["earlier"]}]},
         tmp=tmp_path,
     )
+    assert out["rejection_log"][0] == "earlier" and "UNKNOWN_TEAM" in out["rejection_log"][-1]
     assert out["retry"] is retry
     assert ("feedback" in out) is retry and out.get("manual", False) is (not retry)
 

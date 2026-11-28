@@ -6,6 +6,12 @@ const e = $('Derive Severity and Urgency').first().json;
 const teams = $('Read Team Directory').all().map((i) => i.json);
 const history = $('Read Incident History').all().map((i) => i.json);
 const attempts = input.attempt + 1;
+// Rejections from earlier attempts (empty when the first answer passed).
+let rejectionLog = input.rejection_log || [];
+if (!input.manual) {
+  try { rejectionLog = $('Build Agent Prompt').last().json.rejection_log || []; } catch (err) { rejectionLog = []; }
+}
+const retriesUsed = attempts - 1;
 
 if (input.manual) {
   const fallback = teams.find((t) => String(t.catch_all).toUpperCase() === 'TRUE');
@@ -18,7 +24,7 @@ if (input.manual) {
   if (e.severity_hint === 'high') lines.push('This is high severity: do not wait. Ask a team lead to route it now.');
   if (fallback) lines.push(`If unsure, hand it to ${fallback.team}: ${fallback.on_call_contact} (${fallback.escalation_channel}).`);
   lines.push('Reasons the checks failed: ' + input.reasons.join('; '));
-  return [{ json: { status: 'manual_routing', attempts, summary: lines.join('\n') } }];
+  return [{ json: { status: 'manual_routing', attempts, retries_used: retriesUsed, rejection_log: rejectionLog, summary: lines.join('\n') } }];
 }
 
 const d = input.decision;
@@ -42,4 +48,4 @@ if (past) {
 }
 lines.push('', `TELL THE CUSTOMER: "${d.customer_message}"`, `CONFIDENCE: ${d.confidence || 'medium'}`);
 
-return [{ json: { status: 'routed', attempts, summary: lines.join('\n') } }];
+return [{ json: { status: 'routed', attempts, retries_used: retriesUsed, rejection_log: rejectionLog, summary: lines.join('\n') } }];

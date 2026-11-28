@@ -4,8 +4,13 @@ const e = $('Derive Severity and Urgency').first().json;
 const attempt = $runIndex;
 
 let feedback = '';
+let rejectionLog = [];
 if (attempt > 0) {
-  try { feedback = $('Retry or Manual Routing').last().json.feedback || ''; } catch (err) { feedback = ''; }
+  try {
+    const prev = $('Retry or Manual Routing').last().json;
+    feedback = prev.feedback || '';
+    rejectionLog = prev.rejection_log || [];
+  } catch (err) { feedback = ''; }
 }
 
 const lines = [
@@ -19,4 +24,4 @@ const lines = [
 ];
 if (feedback) lines.push('', feedback);
 
-return [{ json: { prompt: lines.join('\n'), attempt } }];
+return [{ json: { prompt: lines.join('\n'), attempt, rejection_log: rejectionLog } }];
