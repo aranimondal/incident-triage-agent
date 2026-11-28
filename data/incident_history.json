@@ -1,0 +1,44 @@
+[
+  {
+    "incident_id": "INC-087",
+    "symptoms_reported": "Customers charged twice for one order",
+    "resolving_team": "Payments backend",
+    "root_cause": "Duplicate payment requests after a timeout",
+    "resolution": "Fixed the duplicate request handling and refunded affected customers"
+  },
+  {
+    "incident_id": "INC-094",
+    "symptoms_reported": "Search returns no results for products that are in stock",
+    "resolving_team": "Catalog and search",
+    "root_cause": "Search index was not rebuilt after a catalog import",
+    "resolution": "Triggered a full reindex and added an alert for stale indexes"
+  },
+  {
+    "incident_id": "INC-101",
+    "symptoms_reported": "Checkout failing at the payment step; customers see \"Something went wrong\"",
+    "resolving_team": "Payments backend",
+    "root_cause": "Payment configuration deployed with a wrong setting",
+    "resolution": "Rolled back the latest payment release"
+  },
+  {
+    "incident_id": "INC-103",
+    "symptoms_reported": "Products showing the wrong price on the listing page",
+    "resolving_team": "Catalog and search",
+    "root_cause": "Price feed import used a stale currency table",
+    "resolution": "Re-ran the price import with the corrected currency table"
+  },
+  {
+    "incident_id": "INC-112",
+    "symptoms_reported": "Checkout page errors and the cart cannot proceed after a deployment",
+    "resolving_team": "Checkout platform",
+    "root_cause": "Checkout service deployed with an incorrect environment setting",
+    "resolution": "Corrected the deployment setting and redeployed the checkout service"
+  },
+  {
+    "incident_id": "INC-118",
+    "symptoms_reported": "Orders stuck in processing and no shipping confirmation emails sent",
+    "resolving_team": "Order management",
+    "root_cause": "Fulfilment queue consumer stopped after a dependency upgrade",
+    "resolution": "Restarted the consumer on the previous version and replayed the queued orders"
+  }
+]

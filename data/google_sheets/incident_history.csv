@@ -1,0 +1,7 @@
+incident_id,symptoms_reported,resolving_team,root_cause,resolution
+INC-087,Customers charged twice for one order,Payments backend,Duplicate payment requests after a timeout,Fixed the duplicate request handling and refunded affected customers
+INC-094,Search returns no results for products that are in stock,Catalog and search,Search index was not rebuilt after a catalog import,Triggered a full reindex and added an alert for stale indexes
+INC-101,"Checkout failing at the payment step; customers see ""Something went wrong""",Payments backend,Payment configuration deployed with a wrong setting,Rolled back the latest payment release
+INC-103,Products showing the wrong price on the listing page,Catalog and search,Price feed import used a stale currency table,Re-ran the price import with the corrected currency table
+INC-112,Checkout page errors and the cart cannot proceed after a deployment,Checkout platform,Checkout service deployed with an incorrect environment setting,Corrected the deployment setting and redeployed the checkout service
+INC-118,Orders stuck in processing and no shipping confirmation emails sent,Order management,Fulfilment queue consumer stopped after a dependency upgrade,Restarted the consumer on the previous version and replayed the queued orders

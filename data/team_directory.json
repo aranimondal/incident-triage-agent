@@ -1,0 +1,43 @@
+[
+  {
+    "team_id": "TEAM-PAY",
+    "team": "Payments backend",
+    "owns": "Payment processing, refunds, payment gateway integration",
+    "typical_symptoms_reported": "Customers charged twice; card payments declined; error at the payment step; payment timeout; refund not received; order stuck at payment",
+    "on_call_contact": "payments-oncall@shopnow.example",
+    "escalation_channel": "#payments-oncall"
+  },
+  {
+    "team_id": "TEAM-CHK",
+    "team": "Checkout platform",
+    "owns": "Cart, checkout pages and flow, checkout service configuration and deployments",
+    "typical_symptoms_reported": "Checkout page fails to load or errors after a deployment; cart cannot proceed to checkout; wrong shipping options or totals at checkout; checkout button does nothing; wrong deployment setting",
+    "on_call_contact": "checkout-oncall@shopnow.example",
+    "escalation_channel": "#checkout-platform"
+  },
+  {
+    "team_id": "TEAM-CAT",
+    "team": "Catalog and search",
+    "owns": "Product listings, search, recommendations",
+    "typical_symptoms_reported": "Search returns nothing or the wrong results; products missing or showing the wrong price or image; recommendations look broken",
+    "on_call_contact": "catalog-oncall@shopnow.example",
+    "escalation_channel": "#catalog-search"
+  },
+  {
+    "team_id": "TEAM-ORD",
+    "team": "Order management",
+    "owns": "Order status, fulfilment, shipping updates, cancellations",
+    "typical_symptoms_reported": "Orders stuck in processing; no shipping confirmation email; order status not updating; cancelled order still shipped; tracking number missing",
+    "on_call_contact": "orders-oncall@shopnow.example",
+    "escalation_channel": "#order-management"
+  },
+  {
+    "team_id": "TEAM-SUP",
+    "team": "Customer support",
+    "owns": "Support tooling, customer account queries, complaint handling, anything that is not a production fault",
+    "typical_symptoms_reported": "Customer cannot reset password; account questions; general complaints; request for information; issues outside the shop systems",
+    "on_call_contact": "support-lead@shopnow.example",
+    "escalation_channel": "#customer-support",
+    "catch_all": true
+  }
+]
