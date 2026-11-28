@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+node_modules/
+credentials.json
+token.json
+authorized_user.json
+service-account*.json
+*.pem
+.DS_Store
