@@ -32,7 +32,7 @@ Two implementations share this design:
 | | n8n workflow | Python package |
 |---|---|---|
 | Orchestration | n8n nodes and an IF-based loop | `pipeline.TriagePipeline` |
-| Agent | n8n AI Agent node + OpenAI Chat Model | `agent.TriageAgent` + `llm.LLMProvider` |
+| Agent | n8n AI Agent node + Groq Chat Model | `agent.TriageAgent` + `llm.LLMProvider` |
 | Tools | Two Google Sheets Tool nodes | `tools.TeamDirectory`, `tools.IncidentHistory` over a `DataSource` |
 | Guardrails / validation | Code nodes `04_output_checks.js`, `05_decision_validation.js` | `guardrails.py`, `decision_validator.py` |
 

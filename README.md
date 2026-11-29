@@ -31,7 +31,7 @@ No Java service is included. The reasoning is in [docs/design-decisions.md](docs
 ```
 Manual Trigger -> Incident Input -> Redact Sensitive Text -> Derive Severity and Urgency
    -> Read Team Directory -> Read Incident History -> Build Agent Prompt
-   -> Incident Routing Agent (tools: Team Directory Tool, Incident History Tool; OpenAI Chat Model)
+   -> Incident Routing Agent (tools: Team Directory Tool, Incident History Tool; Groq Chat Model)
    -> Output Checks -> Decision Validation -> Final Output
         any failure -> Retry or Manual Routing -> Retry Allowed?
               yes (max 2 retries) -> back to Build Agent Prompt, with the rejection reasons
@@ -77,7 +77,7 @@ read whatever is in the sheet; no team names, e-mails or incident IDs are hardco
 ## Setup: n8n
 
 Tested against the node definitions of n8n 2.49.x (`n8n-nodes-base` 2.49.8, `@n8n/n8n-nodes-langchain`
-2.49.8). Any n8n version that has the AI Agent node, Google Sheets v4.5 and OpenAI Chat Model v1.2 should
+2.49.8). Any n8n version that has the AI Agent node, Google Sheets v4.5 and Groq Chat Model v1 should
 open it.
 
 1. **Import:** Workflows > *Import from file* > `workflow/shopnow-incident-routing.n8n.json`.
@@ -85,10 +85,11 @@ open it.
    API*, follow n8n's *Sign in with Google* flow. (Self-hosted n8n additionally needs your own Google Cloud
    OAuth client id/secret with the Google Sheets and Drive APIs enabled.) No password or key goes into this
    repository.
-3. **Model credential:** Credentials > *OpenAI API*, paste your API key. Any tool-calling chat model works;
-   change the model in `OpenAI Chat Model` if you do not want `gpt-4o-mini`.
+3. **Model credential (free):** create a key at console.groq.com (no payment method; do not upgrade the
+   plan), then in n8n Credentials > *Groq API* paste it. The workflow uses Groq's `openai/gpt-oss-120b`
+   (see [Model and free-tier limits](#model-and-free-tier-limits)).
 4. **Assign them** in `Read Team Directory`, `Read Incident History`, `Team Directory Tool`,
-   `Incident History Tool` (Google) and `OpenAI Chat Model` (OpenAI). Select your spreadsheet as the
+   `Incident History Tool` (Google) and `Groq Chat Model` (Groq). Select your spreadsheet as the
    *Document* in the same four Google nodes; the tab (*Sheet*) is already set by name.
 5. **Run:** open `Incident Input`, set the fields, *Execute workflow*. The result is the `summary` field of
    `Final Output`; `retries_used` and `rejection_log` show the guardrail activity.
@@ -108,6 +109,22 @@ sample sheet; routing by the model has **not** been observed in n8n (see Verific
 To watch the guardrails act, rename a team in the sheet so the model's answer stops matching, or use the
 Python demo below.
 
+## Model and free-tier limits
+
+Selected: **Groq, `openai/gpt-oss-120b`** via n8n's *Groq Chat Model* node. Reasons: a free plan with no
+payment method, tool calling support, and an n8n node that needs only an API key. Limits on Groq's free plan
+as published at https://console.groq.com/docs/rate-limits (checked 2026-11-29; they change, re-check): 30
+requests/min, 1,000 requests/day, **8,000 tokens/min**, 200,000 tokens/day. Free-plan Llama 3.3 70B was retired
+on 2026-08-16, so it is not used. Upgrading the plan is the only way to incur cost; nothing here requires it.
+
+Practical consequence: one workflow run (three model calls with the system prompt and both sheet tabs) is
+roughly 4-5K tokens, so wait about a minute between runs and expect HTTP 429 if you retry quickly. The
+workflow turns a model failure into a retry/manual-routing outcome rather than crashing.
+`openai/gpt-oss-20b` has the same limits and is cheaper per call but less reliable at tool use. Gemini's
+free tier was not chosen: published limits conflicted and free-tier prompts may be used by Google to improve
+its products. Whether gpt-oss-120b drives this workflow's tool calls reliably is **unverified**: no live run
+has been made.
+
 ## Verification status
 
 Done, and reproducible with the commands in [Tests](#tests):
@@ -115,7 +132,7 @@ Done, and reproducible with the commands in [Tests](#tests):
 - The Python reference implementation runs all scenarios with the mock LLM.
 - **Export vs real node definitions:** `scripts/validate_n8n_export.js` loads the actual `n8n-nodes-base`
   node classes (If, Set, Code, Manual Trigger, Google Sheets and its Tool variant) and checks every node's
-  type, version and parameters, plus all connections. The AI Agent and OpenAI Chat Model nodes are checked
+  type, version and parameters, plus all connections. The AI Agent and Groq Chat Model nodes are checked
   only by name and version because their dependency tree could not be installed here.
 - **Graph execution:** `tests/test_workflow_graph.py` runs the *exported JSON* through a small offline
   executor: wiring, IF branches, the retry loop, `$runIndex`, `$('Node')` lookups, retry exhaustion and manual
@@ -129,7 +146,7 @@ Done, and reproducible with the commands in [Tests](#tests):
 - No Google spreadsheet was created or connected and no Google OAuth flow was performed.
 - No real LLM call was made, from n8n or from Python. The behaviours that depend on the model (which team it
   picks, whether it calls the history tool, whether it respects the output format) are therefore unobserved.
-- The OpenAI client in Python is unit-tested against a fake transport only.
+- The OpenAI-compatible client in Python (usable with Groq's endpoint) is unit-tested against a fake transport only.
 
 ## Python reference implementation
 
@@ -150,8 +167,8 @@ Exit codes: `0` routed, `2` invalid input/configuration, `3` manual routing requ
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `LLM_PROVIDER` | `mock` | `mock` (deterministic) or `openai` (OpenAI-compatible endpoint) |
-| `LLM_MODEL`, `OPENAI_API_KEY`, `OPENAI_BASE_URL` | `gpt-4o-mini`, empty, OpenAI URL | Only for `openai`; the key is read from the environment only |
+| `LLM_PROVIDER` | `mock` | `mock` (deterministic) or `openai` (any OpenAI-compatible endpoint, e.g. Groq) |
+| `LLM_MODEL`, `OPENAI_API_KEY`, `OPENAI_BASE_URL` | `gpt-4o-mini`, empty, OpenAI URL (Groq: `https://api.groq.com/openai/v1`, model `openai/gpt-oss-120b`) | Only for `openai`; the key is read from the environment only |
 | `DATA_SOURCE` | `local` | `local` (`data/*.json`) or `sheets` (the same two tabs as above) |
 | `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE` | empty | For `sheets` (`pip install -e ".[sheets]"`). Keep any key file outside the repo; empty key file uses gspread's browser OAuth |
 
@@ -189,7 +206,7 @@ N8N_NODES_BASE=$PWD/package node scripts/validate_n8n_export.js
 
 ## Limitations and manual steps still required
 
-- Everything under "Not done" above; live execution needs your Google consent and an OpenAI key.
+- Everything under "Not done" above; live execution needs your Google consent and a free Groq key.
 - Whether the real model skips the history tool for unrelated reports depends on its tool-use judgement.
   The prompt and tool descriptions ask for it; nothing in the workflow enforces it.
 - History matching in the agent is whatever the model does with the sheet rows. The Python reference

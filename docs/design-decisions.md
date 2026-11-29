@@ -57,6 +57,16 @@ multi-agent design would add model calls without adding information. The inciden
 described as conditional so the agent skips it for clearly unrelated reports, which keeps cost down
 and avoids spurious "matches".
 
+## Model choice: free tier only
+
+The workflow uses Groq's `openai/gpt-oss-120b` through n8n's Groq Chat Model node because the project
+must cost nothing to run. Groq's free plan needs no payment method and offers tool calling; its published
+free limit of 8K tokens/min is the binding constraint, which is why the prompt is short, the model only
+sees redacted incident text and derived values, validation is code rather than a second model call, and a
+failed run falls into the bounded retry path instead of looping. Gemini's free tier was rejected for now:
+sources disagreed on its current daily quota and free-tier data may be used to improve Google products.
+The model is a single field in one node, so changing provider does not touch the logic.
+
 ## Why deterministic guardrails
 
 Every check in the brief is decidable from the text and the authoritative data: exact team name,

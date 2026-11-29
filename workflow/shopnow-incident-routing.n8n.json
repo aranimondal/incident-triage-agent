@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## ShopNow incident routing agent\n\n**Before running**\n1. Create a Google Sheet with tabs `Team Directory` and `Incident History`; paste the CSVs from `data/google_sheets/` (header row first).\n2. In the 4 nodes `Read Team Directory`, `Read Incident History`, `Team Directory Tool`, `Incident History Tool`: select your Google Sheets credential and set the document to your sheet.\n3. In `OpenAI Chat Model`: select your OpenAI credential (any tool-calling model).\n4. Edit `Incident Input`, then click *Execute workflow*.\n\n**Flow:** input -> redact -> severity/urgency -> read sheets -> agent (with 2 sheet tools) -> output checks -> decision validation -> final summary. A failed check loops back to the agent with the reasons, at most 2 retries, then a manual-routing message.\n",
+        "content": "## ShopNow incident routing agent\n\n**Before running**\n1. Create a Google Sheet with tabs `Team Directory` and `Incident History`; paste the CSVs from `data/google_sheets/` (header row first).\n2. In the 4 nodes `Read Team Directory`, `Read Incident History`, `Team Directory Tool`, `Incident History Tool`: select your Google Sheets credential and set the document to your sheet.\n3. In `Groq Chat Model`: select your Groq credential (free key from console.groq.com; no card). Free plan limit is 8K tokens/min, so wait ~1 min between runs.\n4. Edit `Incident Input`, then click *Execute workflow*.\n\n**Flow:** input -> redact -> severity/urgency -> read sheets -> agent (with 2 sheet tools) -> output checks -> decision validation -> final summary. A failed check loops back to the agent with the reasons, at most 2 retries, then a manual-routing message.\n",
         "height": 300,
         "width": 640
       },
@@ -193,27 +193,24 @@
     },
     {
       "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "gpt-4o-mini"
-        },
+        "model": "openai/gpt-oss-120b",
         "options": {
-          "temperature": 0
+          "temperature": 0,
+          "maxTokensToSample": 1024
         }
       },
-      "id": "2f56fde9-58e4-59dc-a606-d2b49ca75b12",
-      "name": "OpenAI Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
+      "id": "98c29c97-8811-53f2-a556-b4bbe584b90c",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
       "position": [
         1440,
         540
       ],
       "credentials": {
-        "openAiApi": {
+        "groqApi": {
           "id": "REPLACE_ME",
-          "name": "OpenAI account"
+          "name": "Groq account"
         }
       }
     },
@@ -527,7 +524,7 @@
         ]
       ]
     },
-    "OpenAI Chat Model": {
+    "Groq Chat Model": {
       "ai_languageModel": [
         [
           {

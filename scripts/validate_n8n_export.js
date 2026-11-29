@@ -19,7 +19,7 @@ const FILES = {
   stickyNote: 'StickyNote/StickyNote.node.js',
 };
 // Not loadable without the full langchain dependency tree; versions confirmed from the package.
-const AI_NODES = { '@n8n/n8n-nodes-langchain.agent': [1.7], '@n8n/n8n-nodes-langchain.lmChatOpenAi': [1.2] };
+const AI_NODES = { '@n8n/n8n-nodes-langchain.agent': [1.7], '@n8n/n8n-nodes-langchain.lmChatGroq': [1] };
 const TOOL_ONLY_PARAMS = ['descriptionType', 'toolDescription'];
 
 const exportPath = process.argv[2] || path.join(__dirname, '..', 'workflow', 'shopnow-incident-routing.n8n.json');

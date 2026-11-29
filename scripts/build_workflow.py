@@ -23,7 +23,7 @@ NS = uuid.UUID("6f1d3c52-0c64-4b43-9a55-2d7f0c1f9a10")
 
 SHEET_ID_PLACEHOLDER = "REPLACE_WITH_GOOGLE_SHEET_ID"
 SHEETS_CRED = {"googleSheetsOAuth2Api": {"id": "REPLACE_ME", "name": "Google Sheets account"}}
-OPENAI_CRED = {"openAiApi": {"id": "REPLACE_ME", "name": "OpenAI account"}}
+GROQ_CRED = {"groqApi": {"id": "REPLACE_ME", "name": "Groq account"}}
 
 SYSTEM_MESSAGE = """You are the Incident Routing Agent for ShopNow's front desk (customer support). \
 Front-desk staff are not engineers. Decide which ONE team should handle the incident and what the \
@@ -57,7 +57,7 @@ SETUP_NOTE = """## ShopNow incident routing agent
 **Before running**
 1. Create a Google Sheet with tabs `Team Directory` and `Incident History`; paste the CSVs from `data/google_sheets/` (header row first).
 2. In the 4 nodes `Read Team Directory`, `Read Incident History`, `Team Directory Tool`, `Incident History Tool`: select your Google Sheets credential and set the document to your sheet.
-3. In `OpenAI Chat Model`: select your OpenAI credential (any tool-calling model).
+3. In `Groq Chat Model`: select your Groq credential (free key from console.groq.com; no card). Free plan limit is 8K tokens/min, so wait ~1 min between runs.
 4. Edit `Incident Input`, then click *Execute workflow*.
 
 **Flow:** input -> redact -> severity/urgency -> read sheets -> agent (with 2 sheet tools) -> output checks -> decision validation -> final summary. A failed check loops back to the agent with the reasons, at most 2 retries, then a manual-routing message.
@@ -200,15 +200,15 @@ def build() -> dict[str, Any]:
             onError="continueRegularOutput",
         ),
         _node(
-            "OpenAI Chat Model",
-            "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-            1.2,
+            "Groq Chat Model",
+            "@n8n/n8n-nodes-langchain.lmChatGroq",
+            1,
             (1440, 540),
             {
-                "model": {"__rl": True, "mode": "id", "value": "gpt-4o-mini"},
-                "options": {"temperature": 0},
+                "model": "openai/gpt-oss-120b",
+                "options": {"temperature": 0, "maxTokensToSample": 1024},
             },
-            credentials=OPENAI_CRED,
+            credentials=GROQ_CRED,
         ),
         _node(
             "Team Directory Tool",
@@ -261,7 +261,7 @@ def build() -> dict[str, Any]:
         "Read Incident History": {"main": [[_link("Build Agent Prompt")]]},
         "Build Agent Prompt": {"main": [[_link("Incident Routing Agent")]]},
         "Incident Routing Agent": {"main": [[_link("Output Checks")]]},
-        "OpenAI Chat Model": {
+        "Groq Chat Model": {
             "ai_languageModel": [[_link("Incident Routing Agent", "ai_languageModel")]]
         },
         "Team Directory Tool": {"ai_tool": [[_link("Incident Routing Agent", "ai_tool")]]},
