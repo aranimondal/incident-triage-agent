@@ -1,0 +1,34 @@
+[
+  {
+    "name": "payment-duplicate-charge",
+    "incident_description": "Customers are being charged twice for one order after a payment timeout.",
+    "symptoms_reported": "Customers report two identical charges on their card statement.",
+    "severity_hint": "high",
+    "users_affected": 150,
+    "minutes_since_start": 20
+  },
+  {
+    "name": "search-empty-results",
+    "incident_description": "Customers receive empty search results even when products are available.",
+    "symptoms_reported": "Search page shows 'No results found' for products that are visibly in stock.",
+    "severity_hint": "medium",
+    "users_affected": 40,
+    "minutes_since_start": 45
+  },
+  {
+    "name": "checkout-after-deployment",
+    "incident_description": "Checkout page shows an error after this morning's deployment and customers cannot proceed from the cart.",
+    "symptoms_reported": "Checkout page error, cart cannot proceed.",
+    "severity_hint": "high",
+    "users_affected": 300,
+    "minutes_since_start": 15
+  },
+  {
+    "name": "unrelated-office-issue",
+    "incident_description": "The coffee machine on the third floor is out of beans.",
+    "symptoms_reported": "",
+    "severity_hint": "low",
+    "users_affected": 0,
+    "minutes_since_start": 5
+  }
+]

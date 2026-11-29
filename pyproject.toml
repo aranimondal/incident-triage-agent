@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "incident-triage-agent"
+version = "0.1.0"
+description = "Incident triage and routing agent with deterministic guardrails; n8n workflow export plus a tested Python reference implementation"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["pydantic>=2.5,<3"]
+
+[project.optional-dependencies]
+sheets = ["gspread>=6.0"]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+incident-triage = "incident_triage.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]  # line length is enforced by `ruff format`; long prose strings are fine

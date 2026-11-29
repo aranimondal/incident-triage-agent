@@ -1,0 +1,112 @@
+# Architecture
+
+## High-level design
+
+The system turns a front-desk incident report into one routing recommendation. It has one LLM
+agent and everything around it is deterministic. The agent decides *which team* and *what to do
+first*; code decides whether that answer is allowed through.
+
+```mermaid
+flowchart LR
+    A[Incident input] --> B[Redact sensitive text]
+    B --> C[Derive severity + urgency]
+    C --> D[Agent loop]
+    subgraph tools [Authoritative data]
+        T1[(Team Directory)]
+        T2[(Incident History)]
+    end
+    D <-->|search_team_directory| T1
+    D <-.->|search_incident_history\nonly if symptoms may match| T2
+    D --> E{Output checks}
+    E -- fail --> R{Retries left?}
+    E -- pass --> F{Decision validation}
+    F -- fail --> R
+    R -- yes, with reasons --> D
+    R -- no --> M[Manual-routing message]
+    F -- pass --> G[Attach contact from directory]
+    G --> H[Front-desk summary]
+```
+
+Two implementations share this design:
+
+| | n8n workflow | Python package |
+|---|---|---|
+| Orchestration | n8n nodes and an IF-based loop | `pipeline.TriagePipeline` |
+| Agent | n8n AI Agent node + Groq Chat Model | `agent.TriageAgent` + `llm.LLMProvider` |
+| Tools | Two Google Sheets Tool nodes | `tools.TeamDirectory`, `tools.IncidentHistory` over a `DataSource` |
+| Guardrails / validation | Code nodes `04_output_checks.js`, `05_decision_validation.js` | `guardrails.py`, `decision_validator.py` |
+
+The n8n workflow is the deliverable. The Python package is an offline reference implementation used
+as a test oracle (see `design-decisions.md`).
+
+The Code nodes are kept as `.js` files in `workflow/code/`, embedded into the export by
+`scripts/build_workflow.py`, and run under Node.js in the test suite against the Python code.
+
+## Component design (Python)
+
+| Module | Responsibility | Notes |
+|---|---|---|
+| `intake.py` | Validate input, `redact()`, `derive_severity()`, `derive_urgency()`, `prepare()` | Redaction happens before the agent, the log, or the output sees the text |
+| `models.py` | Pydantic contracts: `IncidentInput`, `EnrichedIncident`, `AgentDecision`, `Recommendation`, `PipelineResult` | `AgentDecision` has no contact fields; extras the model emits are ignored |
+| `tools/sources.py` | `LocalJsonSource`, `GoogleSheetsSource`, `check_integrity()` | Integrity: unique names/ids; every `resolving_team` is a real team |
+| `tools/team_directory.py` | Ranked search, exact `get()`, `require()`, `catch_all()` | Exact, case-sensitive name lookup is the guardrail's source of truth |
+| `tools/incident_history.py` | `search()` returns the best match above `MIN_MATCH_SCORE` or `match: null`; `get()` by id | |
+| `matching.py` | Tokenise, canonicalise synonyms, TF-IDF cosine | Returns the shared terms so a score can be explained |
+| `agent.py` | Prompt, tool-call loop (max 4 rounds per attempt), JSON parsing | Keeps the conversation across retries so tool results are reused |
+| `llm.py` | `LLMProvider` protocol; `MockProvider`; `OpenAICompatibleProvider` | Mock derives every value from tool results; no hardcoded teams or contacts |
+| `guardrails.py` | Hard checks against authoritative data | Team, incident id, severity floor, monitor-only for high severity |
+| `decision_validator.py` | Proportionality, concreteness, tone, no internal detail in customer text | Reports only; never edits |
+| `pipeline.py` | The bounded loop, execution log, attaching directory contact | |
+| `formatter.py` | Plain-text summary or manual-routing message | |
+
+## Agent interaction and tool flow
+
+1. The pipeline sends the redacted incident plus derived `severity_hint` and `urgency`.
+2. The agent calls `search_team_directory(query)`. It receives up to three candidate teams with
+   scores, matched terms, contacts and the catch-all team.
+3. If the top candidate is plausibly a production fault, the agent calls
+   `search_incident_history(symptoms)` and receives one match or `null`. The mock provider gates this
+   on a minimum directory score (`MIN_DOMAIN_SCORE = 0.15`); a real model decides from the tool
+   descriptions and system prompt.
+4. The agent answers with a single JSON object.
+5. A tool-round cap (`MAX_TOOL_ROUNDS = 4`) stops an agent that keeps calling tools without
+   answering; that counts as a failed attempt.
+
+## Data flow
+
+```
+raw input -> intake validation -> redaction -> EnrichedIncident -> agent prompt
+agent -> AgentDecision -> guardrails (team, id, severity, monitor-only)
+      -> decision validator (action, tone, leakage) -> Recommendation
+Recommendation.team_contact <- TeamDirectory.require(primary_team)     # never from the model
+Recommendation.matched_incident <- IncidentHistory.get(matched_id)     # never from the model
+```
+
+## Guardrail and retry flow
+
+- Attempt 0 is the initial call. Each failure produces `reasons`; if fewer than two retries have
+  been used, the reasons are appended to the conversation as a user message and the agent answers
+  again.
+- Attempt 2 is the last. A failure there ends the loop with `status = manual_routing`.
+- Both validators share the same budget, so the worst case is exactly three agent answers.
+- In n8n, `Retry or Manual Routing` accumulates `rejection_log`; `Final Output` exposes it with
+  `retries_used`.
+- Every stage appends to the execution log: `tool_call`, `agent_reply`, `output_checks`,
+  `decision_validation`, `retry n/2` with reasons, and `result`. `--show-log` prints it; n8n shows
+  the same information in the per-node execution data.
+- The validators never change the decision. The only post-agent substitution is the directory lookup
+  for contact details, which is recorded in the log (`contact_source`) when the model had supplied
+  contact-like fields.
+
+## Failure handling
+
+| Failure | Behaviour |
+|---|---|
+| Missing or short description, negative counts, bad severity | Rejected at intake with a readable message (CLI exit code 2) |
+| Directory / history empty, duplicate ids, history references an unknown team | `DataIntegrityError` at load, before any agent call |
+| Model returns prose or malformed JSON | `AGENT_ERROR` / `MALFORMED_OUTPUT`; retried within the budget |
+| LLM HTTP error or timeout | `LLMError` with status only (no response body); retried within the budget |
+| Unknown team, fabricated incident id, downgraded severity, monitor-only on high | Rejected with the reason sent back to the agent |
+| Weak action, wrong tone, internal ids or contacts in the customer message | Rejected by decision validation; same retry path |
+| Retries exhausted | Manual-routing message; for high severity it says not to wait and names the catch-all team's contact from the directory |
+| Google auth or sheet error | Surfaces as an error before the agent runs (Python) or at the sheet node (n8n) |
