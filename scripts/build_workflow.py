@@ -59,7 +59,7 @@ SYSTEM_MESSAGE_NO_HISTORY = SYSTEM_MESSAGE.replace(
     '- Incident History tool: not available for this report because a deterministic pre-check classified it as clearly unrelated to ShopNow production systems. Set matched_incident_id to "None" and historical_learning to null; do not infer historical incidents.',
 ).replace(
     "If the Incident History tool returns a match, cite its incident id and the team that resolved it, "
-    "and let it inform your team choice and first action. If there is no match, say so and use \"None\". "
+    'and let it inform your team choice and first action. If there is no match, say so and use "None". '
     "Never invent an incident id.",
     'History lookup was intentionally skipped for this report. Use matched_incident_id "None" and historical_learning null. Never invent an incident id.',
 )
