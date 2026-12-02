@@ -58,9 +58,9 @@ SYSTEM_MESSAGE_NO_HISTORY = SYSTEM_MESSAGE.replace(
     "fault (for example an office or personal matter).",
     '- Incident History tool: not available for this report because a deterministic pre-check classified it as clearly unrelated to ShopNow production systems. Set matched_incident_id to "None" and historical_learning to null; do not infer historical incidents.',
 ).replace(
-    'If the Incident History tool returns a match, cite its incident id and the team that resolved it, '
-    'and let it inform your team choice and first action. If there is no match, say so and use "None". '
-    'Never invent an incident id.',
+    "If the Incident History tool returns a match, cite its incident id and the team that resolved it, "
+    "and let it inform your team choice and first action. If there is no match, say so and use \"None\". "
+    "Never invent an incident id.",
     'History lookup was intentionally skipped for this report. Use matched_incident_id "None" and historical_learning null. Never invent an incident id.',
 )
 
@@ -297,16 +297,20 @@ def build() -> dict[str, Any]:
         "Incident Routing Agent": {"main": [[_link("Output Checks")]]},
         "Incident Routing Agent (No History)": {"main": [[_link("Output Checks")]]},
         "Groq Chat Model": {
-            "ai_languageModel": [[
-                _link("Incident Routing Agent", "ai_languageModel"),
-                _link("Incident Routing Agent (No History)", "ai_languageModel"),
-            ]]
+            "ai_languageModel": [
+                [
+                    _link("Incident Routing Agent", "ai_languageModel"),
+                    _link("Incident Routing Agent (No History)", "ai_languageModel"),
+                ]
+            ]
         },
         "Team Directory Tool": {
-            "ai_tool": [[
-                _link("Incident Routing Agent", "ai_tool"),
-                _link("Incident Routing Agent (No History)", "ai_tool"),
-            ]]
+            "ai_tool": [
+                [
+                    _link("Incident Routing Agent", "ai_tool"),
+                    _link("Incident Routing Agent (No History)", "ai_tool"),
+                ]
+            ]
         },
         "Incident History Tool": {"ai_tool": [[_link("Incident Routing Agent", "ai_tool")]]},
         "Output Checks": {"main": [[_link("Output Checks Passed?")]]},
