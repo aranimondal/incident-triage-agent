@@ -295,7 +295,6 @@ def build() -> dict[str, Any]:
             ]
         },
         "Incident Routing Agent": {"main": [[_link("Output Checks")]]},
-        "Incident Routing Agent": {"main": [[_link("Output Checks")]]},
         "Incident Routing Agent (No History)": {"main": [[_link("Output Checks")]]},
         "Groq Chat Model": {
             "ai_languageModel": [
