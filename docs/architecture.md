@@ -10,7 +10,9 @@ first*; code decides whether that answer is allowed through.
 flowchart LR
     A[Incident input] --> B[Redact sensitive text]
     B --> C[Derive severity + urgency]
-    C --> D[Agent loop]
+    C --> G{History lookup required?}
+    G -- Yes: production or ambiguous --> D[Agent with history tool]
+    G -- No: clearly unrelated --> N[Agent without history tool]
     subgraph tools [Authoritative data]
         T1[(Team Directory)]
         T2[(Incident History)]
@@ -23,10 +25,9 @@ flowchart LR
     E -- fail --> R{Retries left?}
     E -- pass --> F{Decision validation}
     F -- fail --> R
-    R -- yes, with reasons --> D
+    R -- yes, with reasons --> G
     R -- no --> M[Manual-routing message]
-    F -- pass --> G[Attach contact from directory]
-    G --> H[Front-desk summary]
+    F -- pass --> H[Front-desk summary]
 ```
 
 Two implementations share this design:
