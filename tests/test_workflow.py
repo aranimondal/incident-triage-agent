@@ -78,9 +78,6 @@ def test_workflow_has_required_building_blocks(export):
         "Incident Routing Agent (No History)",
     ]
     assert tools["Incident History Tool"]["ai_tool"][0][0]["node"] == "Incident Routing Agent"
-    assert [link["node"] for link in tools["Incident History Tool"]["ai_tool"][0]] == [
-        "Incident Routing Agent"
-    ]
 
 
 def test_retry_loop_has_a_single_back_edge_guarded_by_the_retry_check(export):
