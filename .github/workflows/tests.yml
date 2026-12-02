@@ -22,5 +22,5 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
-      - run: python scripts/build_workflow.py --check
+      - run: python scripts/check_workflow.py
       - run: pytest
