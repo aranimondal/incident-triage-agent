@@ -57,7 +57,11 @@ def loops(result):
 def test_unrelated_report_routes_to_agent_without_history_tool():
     r = simulate(
         [good_payment_decision()],
-        {"error_summary": "The coffee machine on the third floor is out of beans.", "users_affected": 0, "minutes_since_start": 5},
+        {
+            "error_summary": "The coffee machine on the third floor is out of beans.",
+            "users_affected": 0,
+            "minutes_since_start": 5,
+        },
     )
     assert "Incident Routing Agent (No History)" in r["trace"]
     assert "Incident Routing Agent" not in r["trace"]
@@ -70,7 +74,9 @@ def test_production_report_routes_to_agent_with_history_tool():
     assert "Incident Routing Agent (No History)" not in r["trace"]
     history_targets = [
         link["node"]
-        for group in json.loads(EXPORT.read_text())["connections"]["Incident History Tool"]["ai_tool"]
+        for group in json.loads(EXPORT.read_text())["connections"]["Incident History Tool"][
+            "ai_tool"
+        ]
         for link in group
     ]
     assert history_targets == ["Incident Routing Agent"]
