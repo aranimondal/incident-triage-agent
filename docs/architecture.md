@@ -15,9 +15,11 @@ flowchart LR
         T1[(Team Directory)]
         T2[(Incident History)]
     end
-    D <-->|search_team_directory| T1
-    D <-.->|search_incident_history\nonly if symptoms may match| T2
+    D <-->|Team Directory| T1
+    D <-.->|Incident History| T2
+    N <-->|Team Directory| T1
     D --> E{Output checks}
+    N --> E
     E -- fail --> R{Retries left?}
     E -- pass --> F{Decision validation}
     F -- fail --> R
@@ -36,7 +38,7 @@ Two implementations share this design:
 | Tools | Two Google Sheets Tool nodes | `tools.TeamDirectory`, `tools.IncidentHistory` over a `DataSource` |
 | Guardrails / validation | Code nodes `04_output_checks.js`, `05_decision_validation.js` | `guardrails.py`, `decision_validator.py` |
 
-The n8n workflow is the deliverable. The Python package is an offline reference implementation used
+The n8n workflow is the deliverable. The two n8n Agent nodes are mutually exclusive configurations of one logical agent: the clearly-unrelated branch is not connected to the Incident History tool. The Python package is an offline reference implementation used
 as a test oracle (see `design-decisions.md`).
 
 The Code nodes are kept as `.js` files in `workflow/code/`, embedded into the export by
@@ -64,10 +66,7 @@ The Code nodes are kept as `.js` files in `workflow/code/`, embedded into the ex
 1. The pipeline sends the redacted incident plus derived `severity_hint` and `urgency`.
 2. The agent calls `search_team_directory(query)`. It receives up to three candidate teams with
    scores, matched terms, contacts and the catch-all team.
-3. If the top candidate is plausibly a production fault, the agent calls
-   `search_incident_history(symptoms)` and receives one match or `null`. The mock provider gates this
-   on a minimum directory score (`MIN_DOMAIN_SCORE = 0.15`); a real model decides from the tool
-   descriptions and system prompt.
+3. A deterministic pre-agent gate excludes only clearly unrelated office/facilities/personal reports. Those reports route to an Agent configuration that has no Incident History tool connection. Production-related and ambiguous reports route to the configuration with both tools. This makes the no-history case a workflow-level constraint rather than a prompt-only instruction. The Python mock retains its existing directory-relevance gate.
 4. The agent answers with a single JSON object.
 5. A tool-round cap (`MAX_TOOL_ROUNDS = 4`) stops an agent that keeps calling tools without
    answering; that counts as a failed attempt.
