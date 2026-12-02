@@ -30,8 +30,9 @@ No Java service is included. The reasoning is in [docs/design-decisions.md](docs
 
 ```
 Manual Trigger -> Incident Input -> Redact Sensitive Text -> Derive Severity and Urgency
-   -> Read Team Directory -> Read Incident History -> Build Agent Prompt
-   -> Incident Routing Agent (tools: Team Directory Tool, Incident History Tool; Groq Chat Model)
+   -> Read Team Directory -> Read Incident History -> Build Agent Prompt -> Classify History Lookup
+   -> IF: history required? -> Incident Routing Agent (Team Directory + Incident History tools)
+                         -> Incident Routing Agent (No History) (Team Directory tool only)
    -> Output Checks -> Decision Validation -> Final Output
         any failure -> Retry or Manual Routing -> Retry Allowed?
               yes (max 2 retries) -> back to Build Agent Prompt, with the rejection reasons
@@ -43,8 +44,7 @@ Manual Trigger -> Incident Input -> Redact Sensitive Text -> Derive Severity and
    masked before the agent sees them.
 2. **Enrichment.** `severity_hint` and `urgency` are derived (thresholds in
    [docs/design-decisions.md](docs/design-decisions.md)).
-3. **Agent.** Gets the redacted incident and derived values. It calls *Team Directory Tool* first and
-   *Incident History Tool* only if the symptoms may have happened before, then answers with one JSON decision.
+3. **History-tool gate and agent.** A deterministic Code node disables the Incident History tool only for clearly unrelated office/facilities/personal reports. Ambiguous and production-related reports retain history access. The workflow routes to one of two configurations of the same logical agent: one with both tools, or one with only Team Directory. Both return the same internal decision contract. The separate `Read Incident History` sheet node remains available to deterministic ID validation and final summary rendering; it is not an AI-agent tool call.
 4. **Output Checks (Code).** Exact team name from the directory; incident ID is `None` or exists in the
    history; severity not below the hint; no monitor-only action for high severity.
 5. **Decision Validation (Code, rule-based).** Action is concrete and proportionate to severity;
@@ -201,14 +201,14 @@ N8N_NODES_BASE=$PWD/package node scripts/validate_n8n_export.js
 | Failed validation then successful retry | both files |
 | Retry exhaustion -> manual routing after exactly 3 attempts | both files |
 | History match returns a real ID; no match returns `None` | `test_scenarios.py` (Python), `test_workflow_graph.py` (rendering) |
-| Unrelated report does not call the history tool | `test_scenarios.py` (Python mock only; in n8n this is the model's decision) |
+| Unrelated report does not call the history tool | `test_workflow_graph.py` verifies routing to the no-history agent; `test_scenarios.py` covers the Python mock |
 | Contact details come from the directory, forged ones ignored | both files |
 
 ## Limitations and manual steps still required
 
 - Everything under "Not done" above; live execution needs your Google consent and a free Groq key.
-- Whether the real model skips the history tool for unrelated reports depends on its tool-use judgement.
-  The prompt and tool descriptions ask for it; nothing in the workflow enforces it.
+- The deterministic history gate uses conservative office/facilities/personal indicators. Ambiguous reports keep history access. Expand the indicator set only when a new clearly unrelated category is required; avoid broad keyword exclusions that could hide production incidents.
+- The separate `Read Incident History` node still reads the sheet for deterministic incident-ID validation and final historical-detail rendering. The gate controls whether the AI Agent has the history tool, not this validation read.
 - History matching in the agent is whatever the model does with the sheet rows. The Python reference
   uses TF-IDF over a small synonym table, which is good for tens of records, not thousands.
 - Both sheet tools return the whole tab. Fine here; a large sheet would need filtered lookups.
