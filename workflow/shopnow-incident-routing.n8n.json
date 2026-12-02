@@ -195,7 +195,7 @@
           },
           "conditions": [
             {
-              "id": "facc62a1-bb9f-58ba-86f4-771569115f13",
+              "id": "5e1b5dbb-ec2e-5d64-87a4-7fc3adc73568",
               "leftValue": "={{ $json.history_lookup_required }}",
               "rightValue": "",
               "operator": {
