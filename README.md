@@ -180,7 +180,7 @@ the Team Directory tool is not connected to the right tab.
 ## Tests
 
 ```bash
-pytest                                   # 212 tests
+pytest                                   # 218 tests
 ruff check . && ruff format --check .
 python scripts/build_workflow.py --check # export matches workflow/code
 ```
