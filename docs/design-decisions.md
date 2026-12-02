@@ -49,13 +49,22 @@ validation Code nodes and the Python reference at once, rather than living along
 - **pytest, ruff, GitHub Actions.** CI also runs `scripts/build_workflow.py --check` so a stale
   export fails the build.
 
-## One agent, two tools
+## One logical agent, conditionally available history tool
 
 Routing needs two lookups that depend on each other (which team owns this; has it happened before),
-and a decision that uses both. One tool-using agent is enough. A planner/executor split or a
-multi-agent design would add model calls without adding information. The incident-history tool is
-described as conditional so the agent skips it for clearly unrelated reports, which keeps cost down
-and avoids spurious "matches".
+and a decision that uses both. One logical tool-using agent is enough; a planner/executor split or a
+multi-agent design would add model calls without adding information. n8n wires tools statically, so the
+export contains two mutually exclusive configurations of the same agent: the production/ambiguous
+configuration has Team Directory and Incident History; the clearly-unrelated configuration has only
+Team Directory. A deterministic pre-agent Code node disables history access only for explicit
+office/facilities/personal indicators, unless production-related terms are also present. Ambiguous
+reports retain history access. This enforces the assignment's no-history-tool success case in the
+workflow graph instead of relying only on a system-prompt instruction.
+
+The separate `Read Incident History` Google Sheets node remains on the main path because the
+post-agent Code nodes independently validate any returned incident ID and render the matched
+incident's root cause/resolution. That sheet read is distinct from exposing the Incident History
+Tool to the agent; the deterministic gate controls the latter.
 
 ## Model choice: free tier only
 
