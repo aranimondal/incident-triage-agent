@@ -52,6 +52,18 @@ incident_summary, severity (low|medium|high), severity_justification, primary_te
 matched_incident_id ("None" or a real id), historical_learning (string or null), customer_message, \
 confidence (low|medium|high)."""
 
+SYSTEM_MESSAGE_NO_HISTORY = SYSTEM_MESSAGE.replace(
+    "- Incident History tool: past incidents with resolving team, root cause and resolution. Call it only "
+    "when the symptoms may have happened before. Skip it when the report clearly is not a production "
+    "fault (for example an office or personal matter).",
+    '- Incident History tool: not available for this report because a deterministic pre-check classified it as clearly unrelated to ShopNow production systems. Set matched_incident_id to "None" and historical_learning to null; do not infer historical incidents.',
+).replace(
+    'If the Incident History tool returns a match, cite its incident id and the team that resolved it, '
+    'and let it inform your team choice and first action. If there is no match, say so and use "None". '
+    'Never invent an incident id.',
+    'History lookup was intentionally skipped for this report. Use matched_incident_id "None" and historical_learning null. Never invent an incident id.',
+)
+
 SETUP_NOTE = """## ShopNow incident routing agent
 
 **Before running**
@@ -60,7 +72,7 @@ SETUP_NOTE = """## ShopNow incident routing agent
 3. In `Groq Chat Model`: select your Groq credential (free key from console.groq.com; no card). Free plan limit is 8K tokens/min, so wait ~1 min between runs.
 4. Edit `Incident Input`, then click *Execute workflow*.
 
-**Flow:** input -> redact -> severity/urgency -> read sheets -> agent (with 2 sheet tools) -> output checks -> decision validation -> final summary. A failed check loops back to the agent with the reasons, at most 2 retries, then a manual-routing message.
+**Flow:** input -> redact -> severity/urgency -> read sheets -> build prompt -> deterministic history-lookup gate -> agent with history tool (production/ambiguous reports) or agent without history tool (clearly unrelated office/facilities reports) -> output checks -> decision validation -> final summary. A failed check loops back through the same gate with the reasons, at most 2 retries, then a manual-routing message.
 """
 
 
@@ -186,16 +198,31 @@ def build() -> dict[str, Any]:
             credentials=SHEETS_CRED,
         ),
         _code("Build Agent Prompt", "03_build_prompt.js", (1320, 300)),
+        _code("Classify History Lookup", "03a_history_gate.js", (1480, 300)),
+        _if("History Lookup Required?", "history_lookup_required", (1660, 300)),
         _node(
             "Incident Routing Agent",
             "@n8n/n8n-nodes-langchain.agent",
             1.7,
-            (1540, 300),
+            (1880, 220),
             {
                 "promptType": "define",
                 "text": "={{ $json.prompt }}",
                 "hasOutputParser": False,
                 "options": {"systemMessage": SYSTEM_MESSAGE, "maxIterations": 4},
+            },
+            onError="continueRegularOutput",
+        ),
+        _node(
+            "Incident Routing Agent (No History)",
+            "@n8n/n8n-nodes-langchain.agent",
+            1.7,
+            (1880, 420),
+            {
+                "promptType": "define",
+                "text": "={{ $json.prompt }}",
+                "hasOutputParser": False,
+                "options": {"systemMessage": SYSTEM_MESSAGE_NO_HISTORY, "maxIterations": 4},
             },
             onError="continueRegularOutput",
         ),
@@ -259,12 +286,29 @@ def build() -> dict[str, Any]:
         "Derive Severity and Urgency": {"main": [[_link("Read Team Directory")]]},
         "Read Team Directory": {"main": [[_link("Read Incident History")]]},
         "Read Incident History": {"main": [[_link("Build Agent Prompt")]]},
-        "Build Agent Prompt": {"main": [[_link("Incident Routing Agent")]]},
-        "Incident Routing Agent": {"main": [[_link("Output Checks")]]},
-        "Groq Chat Model": {
-            "ai_languageModel": [[_link("Incident Routing Agent", "ai_languageModel")]]
+        "Build Agent Prompt": {"main": [[_link("Classify History Lookup")]]},
+        "Classify History Lookup": {"main": [[_link("History Lookup Required?")]]},
+        "History Lookup Required?": {
+            "main": [
+                [_link("Incident Routing Agent")],
+                [_link("Incident Routing Agent (No History)")],
+            ]
         },
-        "Team Directory Tool": {"ai_tool": [[_link("Incident Routing Agent", "ai_tool")]]},
+        "Incident Routing Agent": {"main": [[_link("Output Checks")]]},
+        "Incident Routing Agent": {"main": [[_link("Output Checks")]]},
+        "Incident Routing Agent (No History)": {"main": [[_link("Output Checks")]]},
+        "Groq Chat Model": {
+            "ai_languageModel": [
+                [_link("Incident Routing Agent", "ai_languageModel")],
+                [_link("Incident Routing Agent (No History)", "ai_languageModel")],
+            ]
+        },
+        "Team Directory Tool": {
+            "ai_tool": [
+                [_link("Incident Routing Agent", "ai_tool")],
+                [_link("Incident Routing Agent (No History)", "ai_tool")],
+            ]
+        },
         "Incident History Tool": {"ai_tool": [[_link("Incident Routing Agent", "ai_tool")]]},
         "Output Checks": {"main": [[_link("Output Checks Passed?")]]},
         "Output Checks Passed?": {
