@@ -66,15 +66,22 @@ def test_workflow_has_required_building_blocks(export):
     for n in export["nodes"]:
         by_type.setdefault(n["type"], []).append(n["name"])
     assert by_type["n8n-nodes-base.manualTrigger"] == ["Manual Trigger"]
-    assert len(by_type["@n8n/n8n-nodes-langchain.agent"]) == 1
+    assert len(by_type["@n8n/n8n-nodes-langchain.agent"]) == 2
     assert sorted(by_type["n8n-nodes-base.googleSheetsTool"]) == [
         "Incident History Tool",
         "Team Directory Tool",
     ]
     assert "Redact Sensitive Text" in by_type["n8n-nodes-base.code"]
     tools = export["connections"]
-    assert tools["Team Directory Tool"]["ai_tool"][0][0]["node"] == "Incident Routing Agent"
+    assert [link["node"] for link in tools["Team Directory Tool"]["ai_tool"][0]] == [
+        "Incident Routing Agent",
+        "Incident Routing Agent (No History)",
+    ]
     assert tools["Incident History Tool"]["ai_tool"][0][0]["node"] == "Incident Routing Agent"
+    assert "Incident History Tool" not in [
+        link["node"]
+        for link in tools["Incident History Tool"]["ai_tool"][0]
+    ]
 
 
 def test_retry_loop_has_a_single_back_edge_guarded_by_the_retry_check(export):
@@ -128,6 +135,26 @@ def sheet_nodes(tmp_path):
         t["catch_all"] = "TRUE" if t.get("catch_all") else ""
     history = json.loads((DATA_DIR / "incident_history.json").read_text())
     return {"Read Team Directory": teams, "Read Incident History": history}, tmp_path
+
+
+@needs_node
+@pytest.mark.parametrize(
+    ("description", "expected"),
+    [
+        ("The coffee machine on the third floor is out of beans.", False),
+        ("The office printer is jammed.", False),
+        ("Customers cannot complete checkout after deployment.", True),
+        ("An unclear internal service issue is being reported.", True),
+    ],
+)
+def test_js_history_gate_disables_only_clearly_unrelated_reports(description, expected, tmp_path):
+    nodes = {
+        "Derive Severity and Urgency": [
+            {"error_summary": description, "specific_error": ""}
+        ]
+    }
+    out = run_js("03a_history_gate.js", {"prompt": "route it"}, nodes, tmp=tmp_path)
+    assert out["history_lookup_required"] is expected
 
 
 @needs_node
