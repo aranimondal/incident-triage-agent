@@ -173,6 +173,53 @@
     },
     {
       "parameters": {
+        "jsCode": "// Node: \"Classify History Lookup\" (Code, Run Once for All Items).\n// Only clearly unrelated office/facilities/personal reports are excluded.\n// Ambiguous reports remain history-enabled so a real production incident is not hidden.\nconst e = $('Derive Severity and Urgency').first().json;\nconst text = `${e.error_summary || ''} ${e.specific_error || ''}`.toLowerCase();\nconst productionSignal = /\\b(customer|checkout|payment|charged|refund|order|product|catalog|search|website|web app|mobile app|api|service|server|database|deployment|deploy|release|login|sign in|outage|production|transaction|cart|inventory|pricing|image|listing|recommendation)\\b/i.test(text);\nconst clearlyUnrelated = /\\b(office|third floor|break room|kitchen|coffee machine|coffee maker|out of beans|printer|printing|air conditioning|\\bac\\b|office supplies|parking|meeting room|personal matter|personal device|bathroom|restroom|facilities|light bulb|water cooler)\\b/i.test(text);\nconst historyLookupRequired = !(clearlyUnrelated && !productionSignal);\nreturn [{\n  json: {\n    ...$input.first().json,\n    history_lookup_required: historyLookupRequired,\n    history_lookup_reason: historyLookupRequired\n      ? 'Production-related or ambiguous report; history lookup remains available.'\n      : 'Clearly unrelated office/facilities/personal report; history lookup disabled.',\n  },\n}];\n"
+      },
+      "id": "7a71f906-b1a6-5e99-b237-d9292dec9a7b",
+      "name": "Classify History Lookup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "facc62a1-bb9f-58ba-86f4-771569115f13",
+              "leftValue": "={{ $json.history_lookup_required }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "facc62a1-bb9f-58ba-86f4-771569115f13",
+      "name": "History Lookup Required?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1660,
+        300
+      ]
+    },
+    {
+      "parameters": {
         "promptType": "define",
         "text": "={{ $json.prompt }}",
         "hasOutputParser": false,
@@ -186,8 +233,28 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 1.7,
       "position": [
-        1540,
-        300
+        1880,
+        220
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "hasOutputParser": false,
+        "options": {
+          "systemMessage": "You are the Incident Routing Agent for ShopNow's front desk (customer support). Front-desk staff are not engineers. Decide which ONE team should handle the incident and what the front desk should do first.\n\nTools:\n- Team Directory tool: the only source of team names and contacts. Call it first.\n- Incident History tool: not available for this report because a deterministic pre-check classified it as clearly unrelated to ShopNow production systems. Set matched_incident_id to \"None\" and historical_learning to null; do not infer historical incidents.\n\nRules:\n- Team names and contact details must come from the Team Directory tool, spelled exactly.\n- History lookup was intentionally skipped for this report. Use matched_incident_id \"None\" and historical_learning null. Never invent an incident id.\n- Be decisive: exactly one primary team. If nothing in the directory fits, use the team that handles reports that are not production faults.\n- Severity must not be lower than severity_hint. For high severity the first action must be an immediate escalation (name the team, its contact or channel, and say \"now\"); never \"just monitor\".\n- Customer message: plain language, no incident ids, emails or channel names. High severity: apologise and say it is being treated as a priority. Medium/low: calm and reassuring, no alarming words.\n\nReply with ONE JSON object and nothing else, using exactly these keys:\nincident_summary, severity (low|medium|high), severity_justification, primary_team, first_action, matched_incident_id (\"None\" or a real id), historical_learning (string or null), customer_message, confidence (low|medium|high).",
+          "maxIterations": 4
+        }
+      },
+      "id": "60abf7c4-f461-5427-a478-ea7ed68c15ed",
+      "name": "Incident Routing Agent (No History)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1880,
+        420
       ],
       "onError": "continueRegularOutput"
     },
@@ -506,7 +573,7 @@
       "main": [
         [
           {
-            "node": "Incident Routing Agent",
+            "node": "Classify History Lookup",
             "type": "main",
             "index": 0
           }
@@ -532,6 +599,13 @@
             "type": "ai_languageModel",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Incident Routing Agent (No History)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
         ]
       ]
     },
@@ -540,6 +614,13 @@
         [
           {
             "node": "Incident Routing Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Incident Routing Agent (No History)",
             "type": "ai_tool",
             "index": 0
           }
@@ -638,6 +719,46 @@
         [
           {
             "node": "Final Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify History Lookup": {
+      "main": [
+        [
+          {
+            "node": "History Lookup Required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "History Lookup Required?": {
+      "main": [
+        [
+          {
+            "node": "Incident Routing Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Incident Routing Agent (No History)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Incident Routing Agent (No History)": {
+      "main": [
+        [
+          {
+            "node": "Output Checks",
             "type": "main",
             "index": 0
           }
