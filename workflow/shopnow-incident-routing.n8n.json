@@ -598,9 +598,7 @@
             "node": "Incident Routing Agent",
             "type": "ai_languageModel",
             "index": 0
-          }
-        ],
-        [
+          },
           {
             "node": "Incident Routing Agent (No History)",
             "type": "ai_languageModel",
@@ -616,9 +614,7 @@
             "node": "Incident Routing Agent",
             "type": "ai_tool",
             "index": 0
-          }
-        ],
-        [
+          },
           {
             "node": "Incident Routing Agent (No History)",
             "type": "ai_tool",
