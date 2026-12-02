@@ -54,6 +54,28 @@ def loops(result):
     return result["trace"].count("Build Agent Prompt")
 
 
+def test_unrelated_report_routes_to_agent_without_history_tool():
+    r = simulate(
+        [good_payment_decision()],
+        {"error_summary": "The coffee machine on the third floor is out of beans.", "users_affected": 0, "minutes_since_start": 5},
+    )
+    assert "Incident Routing Agent (No History)" in r["trace"]
+    assert "Incident Routing Agent" not in r["trace"]
+    assert r["failure"] is None
+
+
+def test_production_report_routes_to_agent_with_history_tool():
+    r = simulate([good_payment_decision()])
+    assert "Incident Routing Agent" in r["trace"]
+    assert "Incident Routing Agent (No History)" not in r["trace"]
+    history_targets = [
+        link["node"]
+        for group in json.loads(EXPORT.read_text())["connections"]["Incident History Tool"]["ai_tool"]
+        for link in group
+    ]
+    assert history_targets == ["Incident Routing Agent"]
+
+
 def test_valid_first_answer_flows_straight_through():
     r = simulate([good_payment_decision()])
     assert r["failure"] is None and r["final"]["status"] == "routed"
