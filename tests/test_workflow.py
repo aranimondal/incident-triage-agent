@@ -78,9 +78,8 @@ def test_workflow_has_required_building_blocks(export):
         "Incident Routing Agent (No History)",
     ]
     assert tools["Incident History Tool"]["ai_tool"][0][0]["node"] == "Incident Routing Agent"
-    assert "Incident History Tool" not in [
-        link["node"]
-        for link in tools["Incident History Tool"]["ai_tool"][0]
+    assert [link["node"] for link in tools["Incident History Tool"]["ai_tool"][0]] == [
+        "Incident Routing Agent"
     ]
 
 
@@ -148,11 +147,7 @@ def sheet_nodes(tmp_path):
     ],
 )
 def test_js_history_gate_disables_only_clearly_unrelated_reports(description, expected, tmp_path):
-    nodes = {
-        "Derive Severity and Urgency": [
-            {"error_summary": description, "specific_error": ""}
-        ]
-    }
+    nodes = {"Derive Severity and Urgency": [{"error_summary": description, "specific_error": ""}]}
     out = run_js("03a_history_gate.js", {"prompt": "route it"}, nodes, tmp=tmp_path)
     assert out["history_lookup_required"] is expected
 
