@@ -580,7 +580,47 @@
         ]
       ]
     },
+    "Classify History Lookup": {
+      "main": [
+        [
+          {
+            "node": "History Lookup Required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "History Lookup Required?": {
+      "main": [
+        [
+          {
+            "node": "Incident Routing Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Incident Routing Agent (No History)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Incident Routing Agent": {
+      "main": [
+        [
+          {
+            "node": "Output Checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Incident Routing Agent (No History)": {
       "main": [
         [
           {
@@ -715,46 +755,6 @@
         [
           {
             "node": "Final Output",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Classify History Lookup": {
-      "main": [
-        [
-          {
-            "node": "History Lookup Required?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "History Lookup Required?": {
-      "main": [
-        [
-          {
-            "node": "Incident Routing Agent",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Incident Routing Agent (No History)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Incident Routing Agent (No History)": {
-      "main": [
-        [
-          {
-            "node": "Output Checks",
             "type": "main",
             "index": 0
           }
