@@ -297,16 +297,16 @@ def build() -> dict[str, Any]:
         "Incident Routing Agent": {"main": [[_link("Output Checks")]]},
         "Incident Routing Agent (No History)": {"main": [[_link("Output Checks")]]},
         "Groq Chat Model": {
-            "ai_languageModel": [
-                [_link("Incident Routing Agent", "ai_languageModel")],
-                [_link("Incident Routing Agent (No History)", "ai_languageModel")],
-            ]
+            "ai_languageModel": [[
+                _link("Incident Routing Agent", "ai_languageModel"),
+                _link("Incident Routing Agent (No History)", "ai_languageModel"),
+            ]]
         },
         "Team Directory Tool": {
-            "ai_tool": [
-                [_link("Incident Routing Agent", "ai_tool")],
-                [_link("Incident Routing Agent (No History)", "ai_tool")],
-            ]
+            "ai_tool": [[
+                _link("Incident Routing Agent", "ai_tool"),
+                _link("Incident Routing Agent (No History)", "ai_tool"),
+            ]]
         },
         "Incident History Tool": {"ai_tool": [[_link("Incident Routing Agent", "ai_tool")]]},
         "Output Checks": {"main": [[_link("Output Checks Passed?")]]},
