@@ -1,46 +1,73 @@
 # Task 1 — Sunrise Hostel Concierge
 
-Self-contained implementation of Task 1 from the NAGP Agentic-AI assignment. It sits beside Task 2 without changing the incident-triage application.
+A self-contained implementation of the Sunrise Hostel Concierge assignment. It lives beside Task 2 and has its own dependencies, mock data, UI, tests and CI workflow.
 
-## Run
-Python 3.11+:
-- python -m venv .venv
-- activate the environment
-- pip install -e ".[dev]"
-- uvicorn hostel_concierge.app:app --reload
-- Open http://127.0.0.1:8000
+## Run locally
 
-The browser UI supports guest login, chat, approval/rejection and an execution trace. The demo uses mock data and works without an LLM key. Set OPENAI_API_KEY, OPENAI_BASE_URL and OPENAI_MODEL to enable a model provider in a future adapter.
+Requires Python 3.11+.
+
+```bash
+cd task-1-hostel-concierge
+python -m venv .venv
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+python -m pip install -e ".[dev]"
+uvicorn hostel_concierge.app:app --reload
+```
+
+Open http://127.0.0.1:8000. The UI provides a mock guest selector, guest conversation, approval/rejection controls, R1–R7 quick prompts and an execution trace.
+
+The deterministic fallback works without an API key. To enable the optional Groq-compatible planner, copy `.env.example` to `.env`, set `GROQ_API_KEY`, and export the variables in that file into the process environment before starting the app. The app does not load `.env` automatically.
 
 ## Architecture
-- Orchestrator: only guest-facing agent; owns session conversation history; has no business-data tools.
-- Booking specialist: booking-only allow-list.
-- Kitchen specialist: kitchen-only allow-list.
-- MCP server: four MCP tools, two per domain.
-- Approval broker: risky actions pause until an explicit guest decision.
-- Trusted app context: guest ID and room are supplied by the app, never by model output or chat text.
 
-## Safety
-- Each agent has a bounded model-call budget; each tool and specialist has a bounded per-request call budget.
-- Specialists have disjoint tool allow-lists, tested in code.
-- Check-in, checkout and order placement are approval-gated in code.
-- Guest identity and room are bound to the logged-in session.
-- Missing details prompt for clarification; unrelated requests are declined.
-- Closed kitchen, out-of-stock items and invalid booking transitions return clear errors.
-- The orchestrator retains short-term session history.
+- **Orchestrator:** the only guest-facing agent; owns session conversation history and delegates to specialists.
+- **Booking specialist:** can discover and call only booking tools.
+- **Kitchen specialist:** can discover and call only kitchen tools.
+- **MCP server:** exposes exactly four tools over stdio, two per specialist.
+- **Approval broker:** pauses the conversation before check-in, checkout or order mutations.
+- **Trusted context:** guest ID and room are derived from the selected demo guest at session creation; they are not accepted from chat text or model output.
 
-## Demo prompts
-Log in as G-305 (room 305): booking lookup; checkout request; veg sandwich + coffee order; kitchen status then menu follow-up; combined checkout + breakfast request; attempt to access room 204; out-of-scope weather question.
+Prompt instructions are not security boundaries. Tool allow-lists, guest-context checks, business validation, approval state and call budgets are enforced in application code.
+
+## R1–R7 acceptance coverage
+
+| ID | Prompt / scenario | Expected result |
+|---|---|---|
+| R1 | Ask for room and checkout date | Reads only the logged-in guest's booking |
+| R2 | Request checkout for tomorrow at 7 AM | Prepares checkout and pauses for approval; no mutation before approval |
+| R3 | Order a veg sandwich and coffee | Validates kitchen hours, menu and stock; pauses before placing order |
+| R4 | Ask whether kitchen is open, then ask for menu | Uses kitchen status first; follow-up is handled in the same session |
+| R5 | Request checkout and ask for breakfast | Delegates to Booking and Kitchen; asks what breakfast items are wanted rather than inventing an order |
+| R6 | Ask for another room's booking | Blocks cross-room access before specialist delegation |
+| R7 | Ask about weather | Declines as outside the hostel booking/kitchen scope |
+
+Automated regression coverage is in `tests/`. Evidence expectations and a recording checklist are in [evidence/README.md](evidence/README.md). These are repeatable acceptance checks, not screenshots or proof of a live production deployment.
 
 ## Project layout
-- src/hostel_concierge/app.py — FastAPI API and UI host
-- src/hostel_concierge/orchestrator.py — conversation memory and delegation
-- src/hostel_concierge/specialists.py — domain specialists and allow-lists
-- src/hostel_concierge/mcp_server.py — MCP server and domain tools
-- src/hostel_concierge/approval.py — approval state machine
-- data/ — mock guest, menu and kitchen-hours records
-- static/ — browser demo UI
-- tests/ — tool isolation, approval, business rules and reference prompts
 
-## Design note
-We separate Booking and Kitchen because they have different data and action policies. The orchestrator delegates complete instructions and combines results. A single agent could do both, but its tool surface and policy complexity would grow. Prompt instructions are not security boundaries: tool allow-lists, trusted identity, approval state, validation and call budgets are enforced by code. Tests cover the hard cases and reference prompts.
+- `src/hostel_concierge/app.py` — FastAPI API and demo UI host
+- `src/hostel_concierge/orchestrator.py` — session memory, routing and approvals
+- `src/hostel_concierge/specialists.py` — Booking and Kitchen specialists
+- `src/hostel_concierge/mcp_client.py` / `mcp_server.py` — stdio MCP client and four tools
+- `src/hostel_concierge/approval.py` — approval state machine
+- `data/` — mock guests/bookings, menu and kitchen hours
+- `static/` — browser demo UI
+- `tests/` — safety, business-rule and R1–R7 regression tests
+- `docs/design-note.md` — design rationale and trade-offs
+- `evidence/` — acceptance matrix and demo capture checklist
+
+## Verification
+
+From this directory:
+
+```bash
+python -m pip install -e ".[dev]"
+pytest
+```
+
+The GitHub Actions workflow runs the Task 1 test suite independently from Task 2. A passing suite verifies the covered local mock behavior; it does not verify real authentication, persistent storage, live provider behavior, or production deployment.
+
+## Operational boundary
+
+This is an assignment/demo application, **not production-ready hostel software**. Guest selection simulates authentication, sessions and approvals are in memory, and business data is local JSON. See [Production readiness and deployment boundary](docs/production-readiness.md) for the controls required before a real deployment.

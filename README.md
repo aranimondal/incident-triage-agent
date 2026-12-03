@@ -20,7 +20,11 @@ The root-level implementation is organized around the Task 2 requirements:
 
 The assignment brief is the source of the project's functional requirements and acceptance criteria.
 
-## Task 1 — Sunrise Hostel Concierge\n\nTask 1 is a separate multi-agent demo with an orchestrator, Booking and Kitchen specialists, four MCP tools, disjoint specialist tool allow-lists, code-enforced approval for check-in/checkout/orders, trusted guest context, mock JSON datasets and a browser UI. See [Task 1 README](task-1-hostel-concierge/README.md) for setup, reference prompts and design notes. Run it independently from that folder; it does not share the Task 2 Python environment.\n\n## 1. Project at a glance
+## Task 1 — Sunrise Hostel Concierge
+
+Task 1 is a separate multi-agent demo with an orchestrator, Booking and Kitchen specialists, four MCP tools, disjoint specialist tool allow-lists, code-enforced approval for check-in/checkout/orders, trusted guest context, mock JSON datasets and a browser UI. See [Task 1 README](task-1-hostel-concierge/README.md) for setup, reference prompts and design notes. Run it independently from that folder; it does not share the Task 2 Python environment.
+
+## 1. Project at a glance
 
 | Area | Implementation |
 |---|---|
