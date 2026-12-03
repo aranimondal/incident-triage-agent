@@ -6,7 +6,7 @@ name = "sunrise-hostel-concierge"
 version = "1.0.0"
 description = "Task 1 multi-agent hostel concierge with MCP tools, approvals and demo UI"
 requires-python = ">=3.11"
-dependencies = ["fastapi>=0.110", "uvicorn[standard]>=0.27", "mcp>=1.2,<2", "pydantic>=2.6"]
+dependencies = ["fastapi>=0.110", "uvicorn[standard]>=0.27", "mcp>=1.2,<2", "pydantic>=2.6", "tzdata>=2024.1"]
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.5"]
 [tool.setuptools.packages.find]
