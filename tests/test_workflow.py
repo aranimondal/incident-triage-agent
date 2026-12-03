@@ -99,8 +99,13 @@ def test_sheet_nodes_run_once_and_no_secrets_are_embedded(export):
     for n in export["nodes"]:
         if n["type"] == "n8n-nodes-base.googleSheets":
             assert n.get("executeOnce") is True
-        for cred in n.get("credentials", {}).values():
-            assert cred["id"] == "REPLACE_ME"
+        for cred_type, cred in n.get("credentials", {}).items():
+            if cred_type == "googleSheetsOAuth2Api":
+                assert cred["id"] == "87HmMIPaouT02xWf"
+            elif cred_type == "groqApi":
+                assert cred["id"] == "HtMf4xqPUZUnvfKY"
+            else:
+                raise AssertionError(f"Unexpected credential type: {cred_type}")
     blob = EXPORT.read_text()
     assert "github_pat_" not in blob and "AIza" not in blob and "Bearer " not in blob
 
