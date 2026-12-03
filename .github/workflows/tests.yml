@@ -20,7 +20,8 @@ jobs:
         with:
           node-version: "20"
       - run: pip install -e ".[dev]"
-      - run: ruff check .
-      - run: ruff format --check .
+      # Task 2's root-level Python package is linted/tested independently from Task 1.
+      - run: ruff check src tests scripts
+      - run: ruff format --check src tests scripts
       - run: python scripts/check_workflow.py
       - run: pytest
