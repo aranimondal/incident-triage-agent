@@ -1,0 +1,33 @@
+Task 1 - Windows local test execution evidence
+
+Environment
+-----------
+Platform: Windows (win32)
+Python: 3.13.2
+pytest: 9.2.0
+pluggy: 1.7.0
+Test framework: pytest
+Collected tests: 18
+
+Test modules
+------------
+tests/test_api.py                 3 passed
+tests/test_business_rules.py      3 passed
+tests/test_reference_prompts.py   7 passed
+tests/test_safety.py              5 passed
+
+Result
+------
+18 passed, 1 warning
+Execution time: 13.48 seconds
+
+Warning
+-------
+StarletteDeprecationWarning from fastapi.testclient:
+Using httpx with starlette.testclient is deprecated; install httpx2 instead.
+
+This warning did not cause a test failure.
+
+Source
+------
+Captured from the user's local Windows test run on 2026-12-03.
