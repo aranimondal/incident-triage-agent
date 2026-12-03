@@ -45,7 +45,9 @@ validation Code nodes and the Python reference at once, rather than living along
   interface so tests, CI and the demo need no API key.
 - **Google Sheets behind a `DataSource` protocol.** `LocalJsonSource` is used by default and in tests;
   `GoogleSheetsSource` (gspread, optional extra) is selected by `DATA_SOURCE=sheets`. The agent and
-  tools never know which is in use. Credentials are never read from the repository.
+  tools never know which is in use. The shared spreadsheet ID is non-secret configuration; OAuth
+  tokens and service-account private keys are never read from or stored in the repository. The n8n
+  export uses the spreadsheet ID but leaves Google credential references as placeholders.
 - **pytest, ruff, GitHub Actions.** CI also runs `scripts/build_workflow.py --check` so a stale
   export fails the build.
 
@@ -66,15 +68,21 @@ post-agent Code nodes independently validate any returned incident ID and render
 incident's root cause/resolution. That sheet read is distinct from exposing the Incident History
 Tool to the agent; the deterministic gate controls the latter.
 
-## Model choice: free tier only
+## Model choice: Groq Chat Model
 
-The workflow uses Groq's `openai/gpt-oss-120b` through n8n's Groq Chat Model node because the project
-must cost nothing to run. Groq's free plan needs no payment method and offers tool calling; its published
-free limit of 8K tokens/min is the binding constraint, which is why the prompt is short, the model only
-sees redacted incident text and derived values, validation is code rather than a second model call, and a
-failed run falls into the bounded retry path instead of looping. Gemini's free tier was rejected for now:
-sources disagreed on its current daily quota and free-tier data may be used to improve Google products.
-The model is a single field in one node, so changing provider does not touch the logic.
+The n8n workflow uses Groq's `openai/gpt-oss-120b` through the native Groq Chat Model node. The model
+supports the tool-using agent design used here. Provider pricing, model availability, rate limits and
+quotas can change, so deployment decisions must be based on the current [Groq model catalogue](https://console.groq.com/docs/models)
+and [rate-limit documentation](https://console.groq.com/docs/rate-limits), not a quota figure frozen in
+source control. The prompt is kept focused, incident text is redacted before model invocation, and
+validation is implemented in code rather than a second model call. The model is configured in one
+node, so changing providers does not require changing the routing and validation logic.
+
+The project spreadsheet ID is documented as non-secret configuration. The Groq API key is a secret:
+it belongs in the n8n credential store (or a local environment/secret manager for the Python reference),
+never in source code, workflow exports, README files, screenshots, pull requests or Git history. The
+Python reference uses its OpenAI-compatible adapter with the Groq base URL; this is why its environment
+variable is named `OPENAI_API_KEY` even when the supplied value is a Groq key.
 
 ## Why deterministic guardrails
 
