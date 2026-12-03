@@ -1,3 +1,4 @@
+"""Orchestrator agent: session memory, LLM-assisted planning and specialist-tool delegation."""
 import re
 from dataclasses import dataclass,field
 from .approval import ApprovalBroker
@@ -51,8 +52,10 @@ class Orchestrator:
                 s.history.append({"role":"assistant","content":msg}); return self.response(s,msg)
             if booking:
                 intent="booking_read"
-                if "checkout" in low or "check out" in low: intent="check-out"
-                elif "check-in" in low or "check in" in low: intent="check-in"
+                # A read question about the checkout date is not a request to check out.
+                action_request=bool(re.search(r"\b(check me out|check out)\b",low))
+                if action_request: intent="check-out"
+                elif "check me in" in low or "check in" in low: intent="check-in"
                 booking_task={"intent":intent,"when":self.extract_when(text)}
             if kitchen:
                 if "order" in low or any(k in low for k in ("coffee","sandwich","breakfast","lunch","dinner")):
