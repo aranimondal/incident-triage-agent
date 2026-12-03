@@ -4,6 +4,22 @@ A workflow-driven incident triage application for ShopNow's front desk. It accep
 
 The primary deliverable is an **importable n8n workflow**. A small Python implementation provides an offline reference path for development and automated testing; it is not a second production service.
 
+## Assignment requirement reference
+
+This project implements **Task 2: Smart Incident Response Agent (n8n)** from the *NAGP Agentic-AI Assignment | Band 3.2+* brief supplied with the project materials. The brief also contains Task 1 (Hostel Concierge); Task 1 is outside this repository's scope.
+
+The implementation is organized around the Task 2 requirements:
+
+- Manual incident intake using the specified incident fields.
+- Redaction of email addresses, phone numbers and long number/token-like strings before model processing.
+- Derived severity and urgency context.
+- An n8n AI Agent using Team Directory and Incident History Google Sheets tools.
+- Output checks, a maximum of two retries, and manual-routing fallback.
+- Decision validation and a concise human-readable final summary.
+- An importable n8n workflow export and a short workflow demonstration.
+
+The assignment brief is the source of the project's functional requirements and acceptance criteria.
+
 ## 1. Project at a glance
 
 | Area | Implementation |
