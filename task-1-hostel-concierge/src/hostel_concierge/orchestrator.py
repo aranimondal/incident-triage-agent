@@ -45,7 +45,7 @@ class Orchestrator:
         booking_task=plan.get("booking_task") if plan else None
         kitchen_task=plan.get("kitchen_task") if plan else None
         if not plan:
-            booking=any(k in low for k in ("booking","checkout","check out","check-in","check in","room"))
+            booking=any(k in low for k in ("booking","checkout","check out","check me out","check-in","check in","check me in","room"))
             kitchen=any(k in low for k in ("kitchen","menu","order","breakfast","lunch","dinner","coffee","sandwich"))
             if not booking and not kitchen:
                 msg="I can help with your hostel booking and kitchen orders, but that request is outside my scope."
