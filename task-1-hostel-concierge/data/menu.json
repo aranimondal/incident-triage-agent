@@ -1,0 +1,9 @@
+[
+ {"item_id":"M-01","name":"Veg sandwich","price":120,"allergens":["gluten"],"stock":12},
+ {"item_id":"M-02","name":"Coffee","price":70,"allergens":["milk"],"stock":30},
+ {"item_id":"M-03","name":"Masala dosa","price":150,"allergens":["mustard"],"stock":8},
+ {"item_id":"M-04","name":"Peanut butter toast","price":90,"allergens":["peanuts","gluten"],"stock":5},
+ {"item_id":"M-05","name":"Fruit bowl","price":110,"allergens":[],"stock":10},
+ {"item_id":"M-06","name":"Paneer wrap","price":160,"allergens":["milk","gluten"],"stock":0},
+ {"item_id":"M-07","name":"Tea","price":40,"allergens":[],"stock":25}
+]

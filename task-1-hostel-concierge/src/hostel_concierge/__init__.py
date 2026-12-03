@@ -1,0 +1,1 @@
+"""Sunrise Hostel Concierge Task 1."""

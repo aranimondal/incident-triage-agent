@@ -6,9 +6,9 @@ The primary deliverable is an **importable n8n workflow**. A small Python implem
 
 ## Assignment requirement reference
 
-This project implements **Task 2: Smart Incident Response Agent (n8n)** from the *NAGP Agentic-AI Assignment | Band 3.2+* brief supplied with the project materials. The brief also contains Task 1 (Hostel Concierge); Task 1 is outside this repository's scope.
+This repository implements both assignments from the *NAGP Agentic-AI Assignment | Band 3.2+* brief. Task 1 (Sunrise Hostel Concierge) is isolated under `task-1-hostel-concierge/`; Task 2 (Smart Incident Response Agent) remains the primary root-level n8n project. The two implementations have separate dependencies, data, documentation and test commands.
 
-The implementation is organized around the Task 2 requirements:
+The root-level implementation is organized around the Task 2 requirements:
 
 - Manual incident intake using the specified incident fields.
 - Redaction of email addresses, phone numbers and long number/token-like strings before model processing.
@@ -20,7 +20,7 @@ The implementation is organized around the Task 2 requirements:
 
 The assignment brief is the source of the project's functional requirements and acceptance criteria.
 
-## 1. Project at a glance
+## Task 1 — Sunrise Hostel Concierge\n\nTask 1 is a separate multi-agent demo with an orchestrator, Booking and Kitchen specialists, four MCP tools, disjoint specialist tool allow-lists, code-enforced approval for check-in/checkout/orders, trusted guest context, mock JSON datasets and a browser UI. See [Task 1 README](task-1-hostel-concierge/README.md) for setup, reference prompts and design notes. Run it independently from that folder; it does not share the Task 2 Python environment.\n\n## 1. Project at a glance
 
 | Area | Implementation |
 |---|---|
