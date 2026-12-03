@@ -198,7 +198,7 @@ The workflow was authored against the node definitions documented in the reposit
 1. Open the [ShopNow operational spreadsheet](https://docs.google.com/spreadsheets/d/157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ/edit?gid=0#gid=0). Its spreadsheet ID is `157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ`.
 2. Confirm that it contains the two exact tab names: `Team Directory` and `Incident History`. Keep the required header rows and column names from Section 3.
 3. In n8n, create a **Google Sheets OAuth2** credential and complete Google's consent flow using an account that has access to this spreadsheet.
-4. Import `workflow/shopnow-incident-routing.n8n.json`. In each of the four Google Sheets nodes — `Read Team Directory`, `Read Incident History`, `Team Directory Tool` and `Incident History Tool` — select that credential and set the document to the spreadsheet above. Select the matching tab in each node. The export intentionally leaves the credential reference as `REPLACE_ME`; choose the credential in the n8n UI rather than inserting credential tokens into the repository.
+4. Import `workflow/shopnow-incident-routing.n8n.json`. The export references the Google Sheets OAuth2 and Groq credentials configured in the project's n8n workspace. In that same workspace, n8n can resolve those saved credential references. If importing into a different n8n instance, create or select the corresponding Google Sheets and Groq credentials in that instance and reassign them to the nodes; credential IDs are instance-specific and are not portable. Set the spreadsheet document and matching tab in each Google Sheets node as needed.
 
 **Groq model access**
 
@@ -213,7 +213,7 @@ The workflow was authored against the node definitions documented in the reposit
 2. Confirm the final summary, selected team/contact, history behavior, validation outcome and retry metadata in the execution view.
 3. Verify both Google tabs are read successfully and the Groq model call succeeds. An imported workflow's visible links do not prove that credentials or document selections are configured.
 
-The spreadsheet ID is safe to document as a locator; OAuth tokens, service-account private keys and Groq API keys are not. The repository deliberately does not contain any of those secrets.
+The spreadsheet ID and n8n credential IDs are configuration identifiers, not authentication secrets. OAuth tokens, service-account private keys and Groq API keys are secrets and must never be committed. Credential IDs are specific to this n8n workspace; use the UI to map credentials when importing into another instance.
 
 ### Configure the Python reference implementation
 
