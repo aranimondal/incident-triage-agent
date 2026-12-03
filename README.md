@@ -19,13 +19,18 @@ The primary deliverable is an **importable n8n workflow**. A small Python implem
 
 **Useful project links**
 
-- Live n8n workspace: [ShopNow incident assistant](https://aranimondal.app.n8n.cloud/assistant)
-- Operational Google spreadsheet: [ShopNow incident-routing data](https://docs.google.com/spreadsheets/d/157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ/edit?gid=0#gid=0)  
-  Spreadsheet ID: `157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ`
-- Groq Console: [API keys](https://console.groq.com/keys) · [API quickstart](https://console.groq.com/docs/quickstart) · [Security onboarding](https://console.groq.com/docs/production-readiness/security-onboarding)
-- Workflow export: [`workflow/shopnow-incident-routing.n8n.json`](workflow/shopnow-incident-routing.n8n.json)
-- Architecture notes: [`docs/architecture.md`](docs/architecture.md)
-- Design rationale and trade-offs: [`docs/design-decisions.md`](docs/design-decisions.md)
+| Resource | Link | Purpose |
+|---|---|---|
+| GitHub repository | [incident-triage-agent](https://github.com/aranimondal/incident-triage-agent) | Source code, issues and project history |
+| Live n8n workspace | [ShopNow incident assistant](https://aranimondal.app.n8n.cloud/assistant) | Hosted workflow workspace |
+| Operational Google spreadsheet | [ShopNow incident-routing data](https://docs.google.com/spreadsheets/d/157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ/edit?gid=0#gid=0) | Team Directory and Incident History data |
+| Workflow export | [`workflow/shopnow-incident-routing.n8n.json`](workflow/shopnow-incident-routing.n8n.json) | Importable n8n workflow JSON |
+| Architecture documentation | [`docs/architecture.md`](docs/architecture.md) | Components, data flow and failure handling |
+| Design decisions | [`docs/design-decisions.md`](docs/design-decisions.md) | Architecture rationale, alternatives and trade-offs |
+| Groq API keys | [Groq Console](https://console.groq.com/keys) | Create and manage the model API key |
+| Groq API setup | [Quickstart](https://console.groq.com/docs/quickstart) · [Security onboarding](https://console.groq.com/docs/production-readiness/security-onboarding) | Provider setup and credential security |
+
+Spreadsheet ID: `157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ`. This is configuration metadata, not an authentication secret.
 
 The links above identify the intended project environment; they are not credentials. The spreadsheet ID is configuration metadata, not an authentication secret. The exported workflow retains placeholders for n8n credential identifiers, so importing it does not automatically authenticate to Google or Groq. The Groq API key must be created by the operator and entered only in n8n's encrypted credential store.
 
