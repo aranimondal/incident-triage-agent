@@ -110,3 +110,18 @@ Recommendation.matched_incident <- IncidentHistory.get(matched_id)     # never f
 | Weak action, wrong tone, internal ids or contacts in the customer message | Rejected by decision validation; same retry path |
 | Retries exhausted | Manual-routing message; for high severity it says not to wait and names the catch-all team's contact from the directory |
 | Google auth or sheet error | Surfaces as an error before the agent runs (Python) or at the sheet node (n8n) |
+
+
+## External integration configuration
+
+The n8n workflow reads the ShopNow operational spreadsheet:
+
+- Spreadsheet: [ShopNow incident-routing data](https://docs.google.com/spreadsheets/d/157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ/edit)
+- Spreadsheet ID: `157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ`
+- Required tabs: `Team Directory` and `Incident History`
+
+The spreadsheet ID is a resource locator, not an authentication credential. It is configured in the workflow export and Python environment example. Google access is still authenticated separately: select an authorized Google Sheets OAuth2 credential in all four n8n sheet nodes. The export does not contain OAuth tokens or credential IDs.
+
+The n8n agent uses Groq's `openai/gpt-oss-120b` model through the Groq Chat Model node. Create a project-scoped key at [Groq Console → API Keys](https://console.groq.com/keys), then store it as an n8n Groq credential and select it on the model node. Never commit the key or embed it in the workflow JSON. The Python reference adapter is provider-neutral and uses the OpenAI-compatible endpoint configuration; for Groq, set `OPENAI_BASE_URL=https://api.groq.com/openai/v1`, `LLM_MODEL=openai/gpt-oss-120b`, `LLM_PROVIDER=openai` and provide the key through `OPENAI_API_KEY` in the local environment only.
+
+Useful provider references: [Groq API quickstart](https://console.groq.com/docs/quickstart), [Groq security onboarding](https://console.groq.com/docs/production-readiness/security-onboarding). Model availability, quotas and rate limits are provider-controlled and should be checked at deployment time.
