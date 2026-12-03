@@ -6,7 +6,7 @@ The primary deliverable is an **importable n8n workflow**. A small Python implem
 
 ## Assignment requirement reference
 
-This project implements **Task 2: Smart Incident Response Agent (n8n)** from the supplied *NAGP Agentic-AI Assignment | Band 3.2+* brief. The original assignment PDF is included in the repository at [docs/Assignment-Band-3.2-plus.pdf](docs/Assignment-Band-3.2-plus.pdf) as the source requirement reference.
+This project implements **Task 2: Smart Incident Response Agent (n8n)** from the supplied *NAGP Agentic-AI Assignment | Band 3.2+* brief. The source brief is *Assignment- Band 3.2 plus.pdf* (NAGP Agentic-AI Assignment | Band 3.2+), supplied with the project materials. It contains both Task 1 and Task 2; this repository implements Task 2.
 
 The implementation and acceptance checks are organized around the assignment's requested capabilities:
 
