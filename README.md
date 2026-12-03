@@ -20,12 +20,14 @@ The primary deliverable is an **importable n8n workflow**. A small Python implem
 **Useful project links**
 
 - Live n8n workspace: [ShopNow incident assistant](https://aranimondal.app.n8n.cloud/assistant)
-- Operational Google spreadsheet: [ShopNow incident-routing data](https://docs.google.com/spreadsheets/d/157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ/edit?gid=0#gid=0)
+- Operational Google spreadsheet: [ShopNow incident-routing data](https://docs.google.com/spreadsheets/d/157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ/edit?gid=0#gid=0)  
+  Spreadsheet ID: `157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ`
+- Groq Console: [API keys](https://console.groq.com/keys) · [API quickstart](https://console.groq.com/docs/quickstart) · [Security onboarding](https://console.groq.com/docs/production-readiness/security-onboarding)
 - Workflow export: [`workflow/shopnow-incident-routing.n8n.json`](workflow/shopnow-incident-routing.n8n.json)
 - Architecture notes: [`docs/architecture.md`](docs/architecture.md)
 - Design rationale and trade-offs: [`docs/design-decisions.md`](docs/design-decisions.md)
 
-The links above are environment references, not embedded credentials. The exported workflow in this repository deliberately retains placeholders for Google Sheet and n8n credential identifiers. Importing it does not automatically connect it to the live workspace or spreadsheet.
+The links above identify the intended project environment; they are not credentials. The spreadsheet ID is configuration metadata, not an authentication secret. The exported workflow retains placeholders for n8n credential identifiers, so importing it does not automatically authenticate to Google or Groq. The Groq API key must be created by the operator and entered only in n8n's encrypted credential store.
 
 ## 2. Runtime architecture
 
@@ -186,15 +188,27 @@ The workflow was authored against the node definitions documented in the reposit
 
 ### Configure n8n
 
-1. Import `workflow/shopnow-incident-routing.n8n.json` using n8n's workflow import function.
-2. Create a Google Sheets OAuth2 credential in n8n and complete Google's consent flow.
-3. Create a Groq API credential in n8n using a newly issued API key.
-4. In `Read Team Directory`, `Read Incident History`, `Team Directory Tool` and `Incident History Tool`, select the Google credential and the intended spreadsheet. Confirm the tab selection is `Team Directory` or `Incident History`, as appropriate.
-5. In `Groq Chat Model`, select the Groq credential. The configured model is `openai/gpt-oss-120b`; temperature is set to zero and the output-token limit is 1,024 in the export.
-6. Open `Incident Input`, enter a test report and run the workflow manually.
-7. Confirm the final summary, selected team/contact, history behavior, validation outcome and retry metadata in the execution view.
+**Google Sheets**
 
-The live workspace and spreadsheet links in Section 1 are references supplied for this project. Verify the signed-in n8n account, spreadsheet access and selected document in each node during setup; a URL alone does not prove that an imported workflow is connected.
+1. Open the [ShopNow operational spreadsheet](https://docs.google.com/spreadsheets/d/157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ/edit?gid=0#gid=0). Its spreadsheet ID is `157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ`.
+2. Confirm that it contains the two exact tab names: `Team Directory` and `Incident History`. Keep the required header rows and column names from Section 3.
+3. In n8n, create a **Google Sheets OAuth2** credential and complete Google's consent flow using an account that has access to this spreadsheet.
+4. Import `workflow/shopnow-incident-routing.n8n.json`. In each of the four Google Sheets nodes — `Read Team Directory`, `Read Incident History`, `Team Directory Tool` and `Incident History Tool` — select that credential and set the document to the spreadsheet above. Select the matching tab in each node. The export intentionally leaves the credential reference as `REPLACE_ME`; choose the credential in the n8n UI rather than inserting credential tokens into the repository.
+
+**Groq model access**
+
+1. Open [Groq Console → API Keys](https://console.groq.com/keys), select the appropriate Groq project, and create a dedicated key for this n8n integration. See the [Groq quickstart](https://console.groq.com/docs/quickstart).
+2. In n8n, create a **Groq API** credential and paste the newly generated key into the credential form. Do not paste it into the workflow JSON, README, source files, GitHub issues/PRs, screenshots or commit messages. Do not reuse a personal or production key for a public portfolio/demo repository.
+3. In `Groq Chat Model`, select that credential. The workflow model is `openai/gpt-oss-120b`; temperature is zero and the output-token limit is 1,024 in the export.
+4. Keep the key in n8n's credential store. If it has already been exposed in chat, logs, screenshots or a repository, revoke it in the Groq Console and create a replacement before use.
+
+**Run a smoke test**
+
+1. Open `Incident Input`, enter a test report and execute the workflow manually.
+2. Confirm the final summary, selected team/contact, history behavior, validation outcome and retry metadata in the execution view.
+3. Verify both Google tabs are read successfully and the Groq model call succeeds. An imported workflow's visible links do not prove that credentials or document selections are configured.
+
+The spreadsheet ID is safe to document as a locator; OAuth tokens, service-account private keys and Groq API keys are not. The repository deliberately does not contain any of those secrets.
 
 ### Configure the Python reference implementation
 
@@ -221,17 +235,17 @@ python scripts/demo_retry.py
 python scripts/demo_retry.py --recover
 ```
 
-The default configuration is offline: `LLM_PROVIDER=mock` and `DATA_SOURCE=local`. To use an OpenAI-compatible endpoint, set `LLM_PROVIDER=openai`, `OPENAI_API_KEY`, `OPENAI_BASE_URL` and `LLM_MODEL` through environment variables or a local, git-ignored `.env` file. For Google Sheets, install the optional extra with `pip install -e ".[sheets]"`, set `DATA_SOURCE=sheets` and `GOOGLE_SHEET_ID`, then configure either a service-account file path outside the repository or the interactive OAuth flow.
+The default configuration is offline: `LLM_PROVIDER=mock` and `DATA_SOURCE=local`. For Groq in the Python reference path, set `LLM_PROVIDER=openai`, `LLM_MODEL=openai/gpt-oss-120b`, `OPENAI_BASE_URL=https://api.groq.com/openai/v1` and `OPENAI_API_KEY` to a locally supplied Groq key. This project uses the generic OpenAI-compatible adapter; `OPENAI_API_KEY` is the adapter's environment-variable name, even when its value is a Groq key. Never commit that value. For Google Sheets, install the optional extra with `pip install -e ".[sheets]"`, set `DATA_SOURCE=sheets` and `GOOGLE_SHEET_ID=157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ`, then configure either a service-account file path outside the repository or the interactive OAuth flow.
 
 | Variable | Default | Used for |
 |---|---|---|
 | `LLM_PROVIDER` | `mock` | `mock` for offline deterministic tests; `openai` for the OpenAI-compatible provider |
 | `LLM_MODEL` | `gpt-4o-mini` | Model identifier sent to the configured endpoint |
 | `OPENAI_API_KEY` | Empty | API credential for the Python OpenAI-compatible provider; read from environment only |
-| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | API base URL; Groq-compatible example: `https://api.groq.com/openai/v1` |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | API base URL; Groq-compatible endpoint: `https://api.groq.com/openai/v1` |
 | `DATA_SOURCE` | `local` | `local` JSON files or `sheets` |
 | `INCIDENT_TRIAGE_DATA_DIR` | Repository `data/` | Optional directory containing local JSON data |
-| `GOOGLE_SHEET_ID` | Empty | Spreadsheet ID when `DATA_SOURCE=sheets` |
+| `GOOGLE_SHEET_ID` | Empty | Spreadsheet ID when `DATA_SOURCE=sheets`; project value: `157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ` |
 | `GOOGLE_SERVICE_ACCOUNT_FILE` | Empty | Optional service-account key file path outside the repository; empty selects interactive OAuth |
 
 Never commit API keys, OAuth tokens, service-account JSON files, or local `.env` files. Do not paste secrets into workflow JSON, README examples, issues or pull requests. Use n8n's credential store for the deployed workflow.
