@@ -21,7 +21,7 @@ CODE = ROOT / "workflow" / "code"
 OUT = ROOT / "workflow" / "shopnow-incident-routing.n8n.json"
 NS = uuid.UUID("6f1d3c52-0c64-4b43-9a55-2d7f0c1f9a10")
 
-SHEET_ID_PLACEHOLDER = "REPLACE_WITH_GOOGLE_SHEET_ID"
+SHEET_ID = "157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ"
 SHEETS_CRED = {"googleSheetsOAuth2Api": {"id": "REPLACE_ME", "name": "Google Sheets account"}}
 GROQ_CRED = {"groqApi": {"id": "REPLACE_ME", "name": "Groq account"}}
 
@@ -66,11 +66,19 @@ SYSTEM_MESSAGE_NO_HISTORY = SYSTEM_MESSAGE.replace(
 
 SETUP_NOTE = """## ShopNow incident routing agent
 
+**Project resources**
+- Google Sheet: https://docs.google.com/spreadsheets/d/157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ/edit
+- Spreadsheet ID: `157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ`
+- Groq API keys: https://console.groq.com/keys
+- Groq API quickstart: https://console.groq.com/docs/quickstart
+
 **Before running**
-1. Create a Google Sheet with tabs `Team Directory` and `Incident History`; paste the CSVs from `data/google_sheets/` (header row first).
-2. In the 4 nodes `Read Team Directory`, `Read Incident History`, `Team Directory Tool`, `Incident History Tool`: select your Google Sheets credential and set the document to your sheet.
-3. In `Groq Chat Model`: select your Groq credential (free key from console.groq.com; no card). Free plan limit is 8K tokens/min, so wait ~1 min between runs.
+1. Confirm the spreadsheet has tabs `Team Directory` and `Incident History`; use the CSV templates in `data/google_sheets/` only if you need to recreate the data.
+2. In the 4 nodes `Read Team Directory`, `Read Incident History`, `Team Directory Tool`, `Incident History Tool`: select your Google Sheets OAuth2 credential, set the document ID above and select the matching tab.
+3. Create a dedicated Groq API key in the Groq Console and store it in an n8n Groq credential. Select that credential in `Groq Chat Model`. Never put the key in this workflow export, source code or Git.
 4. Edit `Incident Input`, then click *Execute workflow*.
+
+**Security:** credential references in this export are placeholders. Configure credentials in n8n after import. Do not commit API keys, OAuth tokens or service-account private keys. Check current model availability, rate limits and quotas in the provider console/docs; do not rely on fixed quota figures in this note.
 
 **Flow:** input -> redact -> severity/urgency -> read sheets -> build prompt -> deterministic history-lookup gate -> agent with history tool (production/ambiguous reports) or agent without history tool (clearly unrelated office/facilities reports) -> output checks -> decision validation -> final summary. A failed check loops back through the same gate with the reasons, at most 2 retries, then a manual-routing message.
 """
@@ -134,7 +142,7 @@ def _if(name: str, field: str, pos: tuple[int, int]) -> dict[str, Any]:
 
 def _sheet(tab: str) -> dict[str, Any]:
     return {
-        "documentId": {"__rl": True, "value": SHEET_ID_PLACEHOLDER, "mode": "id"},
+        "documentId": {"__rl": True, "value": SHEET_ID, "mode": "id"},
         "sheetName": {"__rl": True, "value": tab, "mode": "name"},
         "options": {},
     }
