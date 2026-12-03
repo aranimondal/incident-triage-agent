@@ -22,8 +22,8 @@ OUT = ROOT / "workflow" / "shopnow-incident-routing.n8n.json"
 NS = uuid.UUID("6f1d3c52-0c64-4b43-9a55-2d7f0c1f9a10")
 
 SHEET_ID = "157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ"
-SHEETS_CRED = {"googleSheetsOAuth2Api": {"id": "REPLACE_ME", "name": "Google Sheets account"}}
-GROQ_CRED = {"groqApi": {"id": "REPLACE_ME", "name": "Groq account"}}
+SHEETS_CRED = {"googleSheetsOAuth2Api": {"id": "87HmMIPaouT02xWf", "name": "Google Sheets account"}}
+GROQ_CRED = {"groqApi": {"id": "HtMf4xqPUZUnvfKY", "name": "Groq account"}}
 
 SYSTEM_MESSAGE = """You are the Incident Routing Agent for ShopNow's front desk (customer support). \
 Front-desk staff are not engineers. Decide which ONE team should handle the incident and what the \
