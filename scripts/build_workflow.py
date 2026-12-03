@@ -21,7 +21,7 @@ CODE = ROOT / "workflow" / "code"
 OUT = ROOT / "workflow" / "shopnow-incident-routing.n8n.json"
 NS = uuid.UUID("6f1d3c52-0c64-4b43-9a55-2d7f0c1f9a10")
 
-SHEET_ID_PLACEHOLDER = "REPLACE_WITH_GOOGLE_SHEET_ID"
+SHEET_ID = "157MdRHxYE6JXmcBi0ru1n5HF4C1ugwAXlUzfu229LIQ"
 SHEETS_CRED = {"googleSheetsOAuth2Api": {"id": "REPLACE_ME", "name": "Google Sheets account"}}
 GROQ_CRED = {"groqApi": {"id": "REPLACE_ME", "name": "Groq account"}}
 
@@ -142,7 +142,7 @@ def _if(name: str, field: str, pos: tuple[int, int]) -> dict[str, Any]:
 
 def _sheet(tab: str) -> dict[str, Any]:
     return {
-        "documentId": {"__rl": True, "value": SHEET_ID_PLACEHOLDER, "mode": "id"},
+        "documentId": {"__rl": True, "value": SHEET_ID, "mode": "id"},
         "sheetName": {"__rl": True, "value": tab, "mode": "name"},
         "options": {},
     }
